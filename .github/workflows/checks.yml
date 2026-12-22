@@ -41,3 +41,12 @@ jobs:
       - run: ruff format --check starter research
       - run: python -m research.probe
       - run: python -m research.compare target/release/fake-repro
+  minimum-rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: cargo +1.88.0 check --locked --all-targets

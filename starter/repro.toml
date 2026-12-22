@@ -5,7 +5,7 @@ command = ["python", "check.py", "{csv}"]
 # It should print PASS for a valid unaffected case, INVALID for unsuitable input.
 failure = "customer-merge"
 expected = "Two distinct customer IDs survive import."
-actual = "Only one customer survives when the second ID ends in a space."
+actual = "Two distinct customer IDs merge when the importer removes trailing spaces."
 
 # These column names may be shared. Other headings will be invented.
 keep_headers = ["customer_id"]
