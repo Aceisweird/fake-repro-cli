@@ -1,0 +1,35 @@
+name: Audit
+on:
+  push:
+    branches: [main, launch/public-readiness]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 9 * * 1'
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check history without printing addresses or secrets
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.24.3
+          "$(go env GOPATH)/bin/gitleaks" git --redact --log-opts="--all" .
+          git log --all --format='%ae%n%ce' | sort -u | awk '
+            !/@(users.noreply.github.com|noreply.github.com|github.com)$/ {n++}
+            END {if (n) print "::warning::Review " n " non-GitHub email addresses privately before launch"}'
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: cargo install cargo-audit --version 0.22.0 --locked --debug
+      - run: cargo audit
