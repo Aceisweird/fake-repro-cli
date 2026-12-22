@@ -1,0 +1,29 @@
+# Treat local input, scratch runs and exports as private.
+*.csv
+*.tsv
+*.zip
+.fakerepro/
+private/
+out/
+/trial/
+/report/
+/repro/
+.scratch/
+.env
+.env.*
+# Only these hand-written examples are tracked.
+!examples/manual/*.csv
+
+# Python and build artifacts
+.venv*/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage*
+htmlcov/

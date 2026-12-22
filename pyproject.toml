@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fake-repro"
+version = "0.1.0"
+description = "Shrink a CSV failure and verify an invented example locally."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.scripts]
+fake-repro = "fakerepro.cli:main"
+
+[tool.setuptools]
+packages = ["fakerepro", "fakerepro.starter"]
+
+[tool.setuptools.package-data]
+"fakerepro.starter" = ["repro.toml"]
+
+[tool.ruff]
+line-length = 99
+target-version = "py311"
+extend-exclude = [".scratch"]
+
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","B","UP","I","SIM","RUF"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["fakerepro"]
+
+[tool.coverage.run]
+source = ["fakerepro"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true

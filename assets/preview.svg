@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="358" viewBox="0 0 1040 358" role="img" aria-labelledby="title desc">
+  <title id="title">Fake Repro · customer merge</title>
+  <desc id="desc">Twenty thousand rows become two. Replacing a trailing space with a distinct identifier makes the control pass.</desc>
+  <rect width="1040" height="358" rx="20" fill="#0e1926"/>
+  <g font-family="Segoe UI,Arial,sans-serif" fill="#edf6ff">
+    <g transform="translate(38 33)" stroke="#60dfcf" stroke-width="4" stroke-linecap="round" fill="none">
+      <path d="M0 0h27M0 10h16M0 20h8M20 17l6 6 10-13"/>
+    </g>
+    <text x="90" y="54" font-size="26" font-weight="700" letter-spacing="-.6">Fake Repro</text>
+    <text x="1000" y="51" text-anchor="end" fill="#a4bacf" font-size="18">20,000 rows × 4 columns  →  2 rows × 1 column</text>
+    <path d="M38 81h964M520 112v151M38 290h964" fill="none" stroke="#2d4053"/>
+    <g font-size="17" font-weight="600" letter-spacing="1.2">
+      <text x="40" y="130" fill="#ffb58d">FAIL</text>
+      <text x="563" y="130" fill="#60dfcf">PASS</text>
+    </g>
+    <g font-family="Consolas,Menlo,monospace" font-size="21">
+      <text x="112" y="130">customer-merge</text>
+      <text x="644" y="130">control</text>
+      <g fill="#98b0c8">
+        <text x="40" y="178">customer_id</text>
+        <text x="563" y="178">customer_id</text>
+      </g>
+      <text x="40" y="217">demo-17</text>
+      <text x="40" y="255">demo-17<tspan fill="#ffb58d">␣</tspan></text>
+      <text x="563" y="217">demo-17</text>
+      <text x="563" y="255" fill="#60dfcf">demo-18</text>
+    </g>
+    <path d="M160 249h26" stroke="#b78165"/>
+    <text x="199" y="255" font-size="18" fill="#ffb58d">trailing space</text>
+    <text x="40" y="331" font-size="19" fill="#c7d7e7">One customer survives</text>
+    <text x="563" y="331" font-size="19" fill="#c7d7e7">Both customers survive</text>
+  </g>
+</svg>
