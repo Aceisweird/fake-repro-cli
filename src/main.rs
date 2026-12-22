@@ -72,6 +72,20 @@ struct Options {
     timeout: f64,
     #[arg(
         long,
+        value_parser = clap::value_parser!(u32).range(1..),
+        help_heading = "Test limits",
+        help = "Wall-clock seconds for reduction and replay, checked at process boundaries"
+    )]
+    total_timeout: Option<u32>,
+    #[arg(
+        long,
+        value_parser = clap::value_parser!(u32).range(1..),
+        help_heading = "Test limits",
+        help = "Maximum combined size of proposed files in bytes"
+    )]
+    max_review_bytes: Option<u32>,
+    #[arg(
+        long,
         default_value_t = 2,
         help_heading = "Test limits",
         help = "Checks per accepted result, from 2 to 100"
@@ -175,7 +189,9 @@ fn execute(action: Action) -> Result<()> {
             "Add --out FOLDER.",
         ));
     }
-    let limits = Limits::new(options.timeout, options.repeat, options.max_tests)?;
+    let mut limits = Limits::new(options.timeout, options.repeat, options.max_tests)?;
+    limits.total_timeout = options.total_timeout;
+    limits.max_review_bytes = options.max_review_bytes;
     let (recipe, inputs) = match &action {
         Action::Demo { rows, .. } => {
             if !(2..=1_000_000).contains(rows) {

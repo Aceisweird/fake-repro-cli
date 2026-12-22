@@ -131,6 +131,21 @@ impl Guard {
         Ok(guard)
     }
 
+    // Index the small public text, never millions of input cells. A prefix
+    // miss rules out a substring match. Every hit still needs an exact check.
+    fn contains_private_text(&self, text: &str, minimum: usize) -> bool {
+        let prefixes = (self.private.len() >= 1024 && text.len() <= 262_144)
+            .then(|| text.as_bytes().windows(4).collect::<HashSet<_>>());
+        self.private.iter().any(|value| {
+            value.len() >= minimum
+                && prefixes
+                    .as_ref()
+                    .is_none_or(|set| set.contains(&value.as_bytes()[..4]))
+                && value.chars().take(minimum).count() == minimum
+                && text.contains(value)
+        })
+    }
+
     fn screen(&self, recipe: &Recipe) -> Result<()> {
         let script = recipe.script.trim_start_matches('\u{feff}');
         if recipe.python()
@@ -180,10 +195,7 @@ impl Guard {
             || LITERAL
                 .captures_iter(&text)
                 .any(|c| self.contains(c[1].trim()))
-            || self
-                .private
-                .iter()
-                .any(|v| v.chars().count() >= 4 && text.contains(v))
+            || self.contains_private_text(&text, 4)
             || self.headings.iter().any(|v| {
                 v.chars().count() >= 2
                     && !v.chars().all(|c| c.is_alphanumeric() || c == '_')
@@ -219,11 +231,7 @@ impl Guard {
             .collect::<Vec<_>>()
             .join("\n");
         let folded = normalize(&text);
-        if self
-            .private
-            .iter()
-            .any(|v| v.chars().count() >= 6 && folded.contains(v))
-        {
+        if self.contains_private_text(&folded, 6) {
             return Err(disclosure());
         }
         Ok(())

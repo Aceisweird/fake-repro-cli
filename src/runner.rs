@@ -32,6 +32,8 @@ pub enum Verdict {
 
 pub struct Limits {
     pub timeout: Duration,
+    pub total_timeout: Option<u32>,
+    pub max_review_bytes: Option<u32>,
     pub repeat: u32,
     pub max_tests: u32,
 }
@@ -47,6 +49,8 @@ impl Limits {
         }
         Ok(Self {
             timeout: Duration::from_secs_f64(timeout),
+            total_timeout: None,
+            max_review_bytes: None,
             repeat,
             max_tests,
         })
@@ -264,6 +268,7 @@ pub struct Runner<'a> {
     pub calls: u32,
     pub stage: &'static str,
     limits: Limits,
+    started: Instant,
     binary: PathBuf,
     progress: &'a mut dyn FnMut(&str, u32),
     seen: HashMap<[u8; 32], (Verdict, bool)>,
@@ -280,11 +285,27 @@ impl<'a> Runner<'a> {
             recipe,
             calls: 0,
             stage: "Check the failure",
+            started: Instant::now(),
             limits,
             binary,
             progress,
             seen: HashMap::new(),
         }
+    }
+
+    fn remaining(&self) -> Result<Duration> {
+        let Some(seconds) = self.limits.total_timeout else {
+            return Ok(self.limits.timeout);
+        };
+        let left = Duration::from_secs(seconds.into()).saturating_sub(self.started.elapsed());
+        if left.is_zero() {
+            return Err(Blocked::stop(
+                "total_timeout",
+                "The verification time budget expired.",
+                "Use a smaller input or increase --total-timeout.",
+            ));
+        }
+        Ok(left.min(self.limits.timeout))
     }
 
     fn observe(
@@ -303,12 +324,14 @@ impl<'a> Runner<'a> {
                 "Try a narrower input or raise --max-tests.",
             ));
         }
+        self.remaining()?;
         self.calls += 1;
         (self.progress)(self.stage, self.calls);
         let work = local::workdir()?;
         let root = work.path();
         let result = self.staged(root, files, names, replay);
         local::cleanup(work)?;
+        self.remaining()?;
         result
     }
 
@@ -326,7 +349,7 @@ impl<'a> Runner<'a> {
             &self.binary,
             &self.recipe.arguments(names),
             root,
-            self.limits.timeout,
+            self.remaining()?,
             Purpose::Check,
         )?;
         if files

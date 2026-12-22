@@ -477,3 +477,16 @@ fn arbitrary_bytes_fail_cleanly_or_round_trip() {
         }
     }
 }
+
+#[test]
+fn indexed_screening_still_finds_normalized_values() {
+    let mut csv = String::from("field\nStraße42\n");
+    for i in 0..1100 {
+        csv.push_str(&format!("synthetic{i}\n"));
+    }
+    let guard = guard_for(&[parse(csv.as_bytes())]);
+    for (text, safe) in [("beforeSTRASSE42after", false), ("stranger", true)] {
+        let files = Files::from([("file".into(), text.as_bytes().to_vec())]);
+        assert_eq!(guard.check_output(&files).is_ok(), safe);
+    }
+}

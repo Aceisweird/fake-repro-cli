@@ -673,3 +673,18 @@ else:
             .nth(1)
     );
 }
+
+#[test]
+fn review_size_and_deadline_block_before_export() {
+    let script = "import time\ntime.sleep(5)\nprint('FAIL customer-merge')";
+    let tmp = project(script, PRIVATE);
+    let dir = tmp.path();
+    let args = ["run", "private.csv", "--total-timeout", "1", "--json"];
+    assert_eq!(response(dir, &args, 3)["code"], "total_timeout");
+    let args = ["demo", "--max-review-bytes", "1", "--json"];
+    assert_eq!(response(dir, &args, 3)["code"], "review_size");
+    for flag in ["--total-timeout", "--max-review-bytes"] {
+        let result = response(dir, &["demo", flag, "0", "--json"], 2);
+        assert_eq!(result["code"], "usage");
+    }
+}

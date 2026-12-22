@@ -92,6 +92,7 @@ pub fn reproduce(
     let before = shape(&tables);
     let guard = Guard::new(&tables, &recipe)?;
     let binary = interpreter(&mut recipe)?;
+    let max_review_bytes = limits.max_review_bytes;
     let mut runner = Runner::new(&recipe, binary, limits, progress);
     let verdict = runner.test(&inputs, Verdict::Fail)?;
     if verdict != Verdict::Fail {
@@ -135,6 +136,14 @@ pub fn reproduce(
     minimize(&mut tables, &mut canonical, &mut runner)?;
     let (fake, control, change) = find_pair(&tables, &guard, &mut runner)?;
     let files = bundle::assemble(&recipe, &fake, &control, &change);
+    let bytes: usize = files.values().map(Vec::len).sum();
+    if max_review_bytes.is_some_and(|max| bytes > max as usize) {
+        return Err(Blocked::stop(
+            "review_size",
+            "The proposed files exceed the review size limit.",
+            "Reduce the input or increase --max-review-bytes.",
+        ));
+    }
     if files
         .iter()
         .any(|(name, b)| name.ends_with(".csv") && originals.contains(&Sha256::digest(b)))
