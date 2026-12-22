@@ -53,6 +53,6 @@ def score(module):
     ):
         try:
             results[name] = bool(fn())
-        except Exception:
+        except (AttributeError, TypeError, IndexError, ValueError, KeyError, csv.Error):
             results[name] = False
     return results

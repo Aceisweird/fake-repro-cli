@@ -1,14 +1,14 @@
 # Contributing
 
-Use Python 3.11+ and synthetic fixtures. Add a regression test that distinguishes the target failure, an invalid candidate and a passing control. Keep runtime dependencies at zero.
+Use stable Rust and Python 3.11+ on PATH. Work with synthetic fixtures only. A good regression test distinguishes the target failure, invalid input and a passing control.
 
 ```sh
-python -m pip install -r requirements-dev.txt
-python -m unittest discover
-ruff check .
-ruff format --check .
-python -m mypy
-python -m build
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo run --release --locked -- demo --rows 20000 --plain
+cargo package --locked
+python -m research.verify_package
 ```
 
-Before a release, run [the comparison](research/README.md), install the wheel in a clean environment, replay both exported CSVs and inspect the Git history for private material. Verify the package name, license, reporting channel and CI before publishing.
+Before release, run [the comparison](research/README.md), inspect `cargo package --list --locked`, install the package in a clean folder and replay both exported CSVs. Check commit email privacy, package naming, the security contact and CI before publishing. Keep any test data and generated reports out of commits.

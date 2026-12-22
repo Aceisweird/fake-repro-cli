@@ -1,0 +1,38 @@
+[package]
+name = "fake-repro"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Reduce a CSV failure, invent replacements, and verify a passing control locally."
+repository = "https://github.com/Aceisweird/fake-repro"
+license = "MIT"
+readme = "README.md"
+categories = ["command-line-utilities", "development-tools::testing"]
+keywords = ["csv", "debugging", "reproduction", "testing"]
+include = [
+    "/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md", "/SECURITY.md",
+    "/src/*.rs", "/tests/cli.rs", "/starter/check.py", "/starter/repro.toml",
+    "/examples/manual/failing.csv", "/examples/manual/control.csv", "/assets/preview.svg",
+]
+
+[dependencies]
+caseless = "0.2"
+clap = { version = "4.5", features = ["derive"] }
+ctrlc = "3.5"
+process-wrap = { version = "11", features = ["std"] }
+regex = "1.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tempfile = "3"
+time = { version = "0.3", default-features = false, features = ["parsing"] }
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
+unicode-normalization = "0.1"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
+
+[lints.rust]
+unsafe_code = "forbid"

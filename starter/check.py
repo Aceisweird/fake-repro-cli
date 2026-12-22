@@ -11,18 +11,27 @@ def import_customers(ids: list[str]) -> dict[str, str]:
 
 def check(path: str) -> str:
     with open(path, encoding="utf-8-sig", newline="") as source:
-        records = csv.DictReader(source)
-        if "customer_id" not in (records.fieldnames or ()):
+        records = csv.reader(source, strict=True)
+        ids = []
+        try:
+            header = next(records, [])
+            if header.count("customer_id") != 1:
+                return "INVALID"
+            column = header.index("customer_id")
+            for row in records:
+                if len(row) != len(header) or not row[column].strip():
+                    return "INVALID"
+                ids.append(row[column])
+        except csv.Error:
             return "INVALID"
-        ids = [row["customer_id"] for row in records]
-    # A valid control must exercise two different nonempty IDs.
-    if len(ids) < 2 or len(set(ids)) != len(ids) or not all(ids):
+    unique = set(ids)
+    if len(ids) < 2 or len(unique) != len(ids):
         return "INVALID"
     stored = import_customers(ids)
     if len(stored) == len(ids):
         return "PASS"
     if len(stored) == len(ids) - 1 and any(
-        value.endswith(" ") and value.rstrip(" ") in ids for value in ids
+        value.endswith(" ") and value.rstrip(" ") in unique for value in ids
     ):
         return "FAIL customer-merge"
     return "INVALID"

@@ -1,8 +1,8 @@
 # Six public reports
 
-Synthetic fixtures on CPython 3.12.16 and pandas 3.0.1. All six predicates were prototyped and checked in under 15 minutes total by the coding agent. Three clean runs per input and hand control agreed. No human time study was performed.
+These synthetic fixtures exercise the Rust CLI with CPython 3.12 and pandas 3.0.1. Three clean runs per original and hand control agreed. Counts show data rows × columns that retained the target symptom.
 
-| Report | Delta | Hypothesis | Neosync | Fake Repro |
+| Report | Delta | Hypothesis | Neosync¹ | Fake Repro |
 | --- | --- | --- | --- | --- |
 | [Duplicate headings](https://github.com/python/cpython/issues/61739) | 1×2 | 1×3 | kept | 1×2 |
 | [Pipe misread as space](https://github.com/python/cpython/issues/88843) | 2×2 | 2×2 | lost | 2×2 |
@@ -11,18 +11,29 @@ Synthetic fixtures on CPython 3.12.16 and pandas 3.0.1. All six predicates were 
 | [NUL truncation](https://github.com/pandas-dev/pandas/issues/19886) | 1×1 | 1×1 | lost | 1×1 |
 | [Input-independent exception](https://github.com/pandas-dev/pandas/issues/66639) | 1×1 | 1×1 | kept | blocked |
 
-Dimensions count records × columns preserving the symptom. Some reports concern defaults or heuristics. Delta and [Hypothesis](https://hypothesis.readthedocs.io/en/latest/data.html) selected ordered subsets and retained original values. [Neosync Transform String](https://github.com/nucleuscloud/neosync/blob/main/docs/docs/transformers/system.md#transform-string) masked full data rows with length preservation and seed 17. Fake Repro retained no original nonempty cells in the five verified pairs. The sixth lacked a passing control. Results apply to these strategies and versions only.
+The delta and [Hypothesis](https://hypothesis.readthedocs.io/en/latest/data.html) baselines select ordered subsets. Fake Repro retained no original nonempty data cells in either file of the five verified pairs. The sixth had no passing control. Some reports involve defaults or heuristics. These results cover only the listed strategies and fixtures.
 
-One agent received the same five tasks twice, first with descriptions, then with generated CSVs. Both attempts passed [5/5 holdouts](holdout.py). Same-session carryover and a ceiling effect limit interpretation. No demonstrated fix-rate or developer-time benefit.
+¹ The [Neosync](https://github.com/nucleuscloud/neosync/blob/main/docs/docs/transformers/system.md#transform-string) baseline masks full rows with length preservation and seed 17. It is optional and runs separately from CI.
+
+In the initial exploratory repair exercise one agent tried descriptions first and generated examples second. Both scored 5/5 on the [holdouts](holdout.py). The same-session design and ceiling effect prevent a conclusion about agent improvement. No human timing data was collected.
 
 ## Repeat locally
 
-Use a disposable Python 3.12 environment with `pandas==3.0.1` and `hypothesis==6.177.1`. Use `python -m research.stress` for 1,000 randomized CSV checks. Run `python research/probe.py` from the root. For the optional masking baseline, copy `neosync/main.go` to an empty directory and run the following with Go 1.27.
+From the root with Python 3.12 in a virtual environment, run the following. On Windows add `.exe` to the binary path.
+
+```sh
+python -m pip install -r research/requirements.txt
+cargo build --release --locked
+python -m research.probe
+python -m research.compare target/release/fake-repro
+```
+
+Arrays report rows, columns, target match and distinct retained data values. The comparison checks both outputs and counts differences independently. `cargo test --locked` includes 1,000 randomized CSV cases.
+
+For optional masking, copy [main.go](neosync/main.go) to an empty folder and build with Go 1.27. Add `--mask /path/to/mask` to the comparison command.
 
 ```sh
 go mod init example.invalid/benchmark
 go get github.com/nucleuscloud/neosync/worker/pkg/benthos/transformers@8101c42dcdb0ac6f67558d4fabb41fefad97a101
-go build -o mask.exe .
+go build -o mask .
 ```
-
-From the checkout run `python -m research.compare /path/to/mask.exe`. Arrays report rows, columns, target match and count of distinct retained data values. Only synthetic benchmarks use external libraries.

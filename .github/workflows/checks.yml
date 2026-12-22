@@ -18,9 +18,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m unittest discover
-      - run: python -m pip install .
-      - run: fake-repro demo --rows 20000 --plain
+      - run: cargo test --locked -- --test-threads 3
+      - run: cargo run --locked -- demo --rows 20000 --plain
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -31,8 +30,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - run: python -m pip install -r requirements-dev.txt
-      - run: ruff check .
-      - run: ruff format --check .
-      - run: python -m mypy
-      - run: python -m build
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo package --locked
+      - run: python -m research.verify_package
+      - run: cargo build --release --locked
+      - run: python -m pip install -r research/requirements.txt
+      - run: python -m pip install ruff==0.17.8
+      - run: ruff check starter research
+      - run: ruff format --check starter research
+      - run: python -m research.probe
+      - run: python -m research.compare target/release/fake-repro

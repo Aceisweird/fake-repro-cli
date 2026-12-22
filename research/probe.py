@@ -5,7 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from cases import CASES
+from research.cases import CASES
 
 CHECK = Path(__file__).with_name("check.py").resolve()
 
@@ -27,9 +27,8 @@ def main():
                         timeout=20,
                         check=True,
                     )
-                    result = run.stdout.decode().strip()
-                    if result != expected:
-                        raise RuntimeError(f"{case.name} {kind} expected {expected}, got {result}")
+                    if run.stdout not in [(expected + end).encode() for end in ("", "\n", "\r\n")]:
+                        raise RuntimeError(f"{case.name} {kind} failed the verdict contract")
             print(f"{case.issue:26} {kind:8}  3/3  {expected}", flush=True)
 
 

@@ -1,5 +1,0 @@
-include CONTRIBUTING.md SECURITY.md requirements-dev.txt
-include assets/preview.svg
-include examples/manual/failing.csv examples/manual/control.csv
-include research/README.md research/*.py research/neosync/main.go
-include tests/*.py

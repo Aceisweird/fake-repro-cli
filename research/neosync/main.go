@@ -1,4 +1,4 @@
-// Optional benchmark adapter, separate from the local Python CLI.
+// Optional benchmark adapter for synthetic fixtures.
 // Transform a JSON array of CSV *data* rows with the archived Neosync library.
 package main
 

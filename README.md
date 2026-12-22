@@ -1,45 +1,57 @@
 # Fake Repro
 
-Turn a private CSV failure into a small, runnable example with invented values. Python 3.11+, no runtime dependencies. Runs locally without an AI service or uploads.
+Turn a private CSV bug into a small, runnable example with invented values. This local Rust CLI checks the exact failure, finds a passing control and shows every proposed file before export. No AI service or uploads.
 
-![Two invented IDs differ by one trailing space. Import merges them. A one-field control passes.](assets/preview.svg)
+![Two invented IDs differ by a trailing space. The importer merges them. A one-field change keeps both customers.](assets/preview.svg)
 
-## Try it
+## Try the example
 
-From this checkout, run `python -m fakerepro demo` without installing anything. Or install in a virtual environment.
+Use stable Rust 1.88+ and Python 3.11+ for the example. On Windows, the CLI can use the `py -3` launcher when Python is absent from PATH. From this checkout, run `cargo run --locked --release -- demo` or install the CLI.
 
 ```sh
-python -m pip install .
+cargo install --path . --locked
 fake-repro demo --rows 20000
 fake-repro init trial
 cd trial
 fake-repro run customers.csv --out report
 ```
 
-The demo uses synthetic data. The starter includes a deliberately broken importer. Inspect all four proposed files, then type `export` to save them in a **new** folder. Omit `--out` for a preview.
+The demo shrinks 20,000 synthetic rows to two. The importer trims a significant space and merges two IDs. Removing the space alone would create identical IDs, so the control gives the second customer a different ID. Look for `FAIL customer-merge` and `PASS`.
+
+Inspect all four files, then type `export` to save into a **new** folder. Omit `--out` for a preview. The review shows trailing spaces as `\u0020`.
 
 ## Bring a bug
 
-Edit `check.py` and [repro.toml](fakerepro/starter/repro.toml). Run `fake-repro run your.csv` from the recipe folder. **Only run checks you trust.** They see the original data and have your OS permissions. Fresh directories are not a sandbox.
+Edit [check.py](starter/check.py) and [repro.toml](starter/repro.toml) in your starter folder. Run `fake-repro run your.csv`. **Only use a trusted check.** It sees the originals and runs with your OS permissions. Fresh directories provide isolation between runs, with no security sandbox.
 
-| A successful check prints one line | Meaning |
+Your check must exit 0 and print exactly one line to stdout.
+
+| Verdict | Meaning |
 | --- | --- |
-| `FAIL customer-merge` | Exactly the configured failure occurred |
+| `FAIL customer-merge` | The configured symptom occurred |
 | `PASS` | Valid input, expected behavior |
-| `INVALID` | Missing prerequisites or an unsuitable candidate |
+| `INVALID` | Preconditions missing or unsuitable input |
 
-Change the failure ID and describe expected and actual behavior in the recipe. Crashes, nonzero exits, noise and other failures never qualify. Inspect [the example](fakerepro/starter/check.py) for a complete check.
+Change the failure ID and describe the expected and observed behavior. Another failure, a crash or extra output cannot qualify. For a manual check from the repository root, run these commands.
 
-- Use rectangular UTF-8 CSV with a header. Supported delimiters are comma, semicolon, pipe and tab. Positional parsing preserves duplicate headings.
-- The command is an argument array. Put one self-contained Python, Node, Ruby or Perl script beside the recipe. Python uses the running interpreter with `-I -B`. List installed dependencies in `requires`.
-- For linked inputs use `command = ["python", "check.py", "{csv}", "{csv2}"]` and `fake-repro run accounts.csv orders.csv`. One value mapping spans the files.
-- Tune `--timeout`, `--max-tests` and `--repeat` with `run --help`. Use `--plain` or `--json` for scripts. Review JSON locally, then repeat the command with `--out report --approve FULL_REVIEW_ID`. Changed bytes invalidate approval.
+```sh
+python -I -B starter/check.py examples/manual/failing.csv
+python -I -B starter/check.py examples/manual/control.csv
+```
+
+### Inputs and automation
+
+- Use rectangular UTF-8 CSVs with a header. Comma, semicolon, pipe and tab are supported. Duplicate headings are positional. Quote fields containing quotes or line breaks. Limits are 64 files, 128 MiB and 5 million cells combined, with 128 KiB per field.
+- Put one self-contained Python, Node, Ruby or Perl script beside the TOML file. Both must be UTF-8, up to 64 KiB each. The command is an array of the interpreter, script filename, numbered slots and optional simple public words. Python runs with `-I -B`. Document installed dependencies in `requires`.
+- For related files use `command = ["python", "check.py", "{csv}", "{csv2}"]` and `fake-repro run accounts.csv orders.csv`. One mapping spans both. List only public column names in `keep_headers`.
+- `--timeout` defaults to 10 seconds per check. `--max-tests` defaults to 1,000 processes and `--repeat` to 2 confirmations of accepted results. Try `run --help` for options.
+- Use `--plain` for plain text or `--json` for a complete local review. To export noninteractively, review every file, then repeat the command with `--out report --approve FULL_REVIEW_ID`. Changed filenames or bytes invalidate approval.
 - Exit codes are 0 for success, 2 for usage or input errors, 3 for blocked reproduction, 4 for export errors or cancellation, and 130 for interruption.
 
-## What leaves the folder
+## What gets shared
 
-Nothing is sent by Fake Repro. It uses [delta debugging](https://www.st.cs.uni-saarland.de/publications/details/zeller-tse-2002/) on rows and columns, checks likely ID collisions first on larger inputs, tries synthetic mappings, and looks for a one-field passing control. It repeats accepted results and replays the exact proposed files in fresh folders. If any gate fails, export is blocked. A smaller or shareable case may still exist.
+Fake Repro sends nothing. It tries likely ID collisions, applies [delta debugging](https://www.st.cs.uni-saarland.de/publications/details/zeller-tse-2002/) to rows and columns, invents replacements, and searches for a one-field passing control. It replays the exact files in fresh folders. A blocked run may still have a solution outside the search.
 
-The bundle contains failing and control CSVs, the check script and replay instructions. Review the script, allowed headers, descriptions and data patterns. Blanks, whitespace, equality and ISO date order can reveal information. Matching the symptom proves neither [privacy](https://csrc.nist.gov/pubs/sp/800/188/final) nor identical root cause. Keep inputs, temporary storage, reviews and outputs off synced drives. Never paste private data into an issue.
+The proposed folder contains failing and control CSVs, the check and replay instructions. Review all of them. Blanks, whitespace, equality, dates and the script itself can reveal information. Reproduction proves neither [privacy](https://csrc.nist.gov/pubs/sp/800/188/final) nor identical root cause. Keep inputs, temporary storage, previews and outputs off synced drives.
 
-[Validation and comparisons](research/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
+[Validation](research/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)

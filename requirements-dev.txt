@@ -1,6 +1,0 @@
-build==1.6.1
-coverage==7.18.0
-mypy==2.5.0
-ruff==0.17.8
-setuptools>=77
-wheel>=0.45

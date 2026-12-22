@@ -9,10 +9,14 @@ out/
 /report/
 /repro/
 .scratch/
+/target/
+*.bundle
+*.patch
 .env
 .env.*
 # Only these hand-written examples are tracked.
-!examples/manual/*.csv
+!examples/manual/failing.csv
+!examples/manual/control.csv
 
 # Python and build artifacts
 .venv*/
