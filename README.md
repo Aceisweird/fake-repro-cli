@@ -1,10 +1,16 @@
 # Fake Repro
 
-Turn a private CSV bug into a small, runnable example with invented values. This local Rust CLI checks the exact failure, finds a passing control and shows every proposed file before export. No AI service or uploads.
+**Share the bug. Keep the data local.**
+
+Fake Repro turns a failing CSV into a small, runnable example with invented values. It checks for the failure you specify, finds a passing control that differs by one field, and shows every file before export.
+
+> **Use a trusted check.** The CLI makes no network requests itself. Your script sees the originals and can read files or access the network with your permissions. Inspect every output before sharing. A passing review is no guarantee of anonymity.
 
 ![Two invented IDs differ by a trailing space. The importer merges them. A one-field change keeps both customers.](assets/preview.svg)
 
 ## Try the example
+
+Already have a binary? Run `./fake-repro demo` from the extracted folder, or `.\fake-repro.exe demo` in PowerShell. The built-in demo needs Python. To install from source, clone the repository and follow the steps below.
 
 Use stable Rust 1.88+ and Python 3.11+ for the example. On Windows, the CLI can use the `py -3` launcher when Python is absent from PATH. From this checkout, run `cargo run --locked --release -- demo` or install the CLI.
 
@@ -45,13 +51,27 @@ python -I -B starter/check.py examples/manual/control.csv
 - Put one self-contained Python, Node, Ruby or Perl script beside the TOML file. Both must be UTF-8, up to 64 KiB each. The command is an array of the interpreter, script filename, numbered slots and optional simple public words. Python runs with `-I -B`. Document installed dependencies in `requires`.
 - For related files use `command = ["python", "check.py", "{csv}", "{csv2}"]` and `fake-repro run accounts.csv orders.csv`. One mapping spans both. List only public column names in `keep_headers`.
 - `--timeout` defaults to 10 seconds per check. `--max-tests` defaults to 1,000 processes and `--repeat` to 2 confirmations of accepted results. Try `run --help` for options.
+- Set `--total-timeout 120` to budget two minutes for verification or `--max-review-bytes 1048576` to limit proposed files to 1 MiB combined. Both are optional. Time is checked at process boundaries and limits each check. Parsing, cleanup and ongoing in-process work can extend elapsed time. The size limit applies after assembly, before replay and display. Use OS controls for hard resource limits.
 - Use `--plain` for plain text or `--json` for a complete local review. To export noninteractively, review every file, then repeat the command with `--out report --approve FULL_REVIEW_ID`. Changed filenames or bytes invalidate approval.
 - Exit codes are 0 for success, 2 for usage or input errors, 3 for blocked reproduction, 4 for export errors or cancellation, and 130 for interruption.
 
 ## What gets shared
 
-Fake Repro sends nothing. It tries likely ID collisions, applies [delta debugging](https://www.st.cs.uni-saarland.de/publications/details/zeller-tse-2002/) to rows and columns, invents replacements, and searches for a one-field passing control. It replays the exact files in fresh folders. A blocked run may still have a solution outside the search.
+Fake Repro tries likely ID collisions, applies [delta debugging](https://www.st.cs.uni-saarland.de/publications/details/zeller-tse-2002/) to rows and columns, invents replacements, and searches for a one-field passing control. It replays the exact files in fresh folders. A blocked run may still have a solution outside the search.
 
 The proposed folder contains failing and control CSVs, the check and replay instructions. Review all of them. Blanks, whitespace, equality, dates and the script itself can reveal information. Reproduction proves neither [privacy](https://csrc.nist.gov/pubs/sp/800/188/final) nor identical root cause. Keep inputs, temporary storage, previews and outputs off synced drives.
+
+## If a run stops
+
+| Code | What to check |
+| --- | --- |
+| `invalid` or `other_failure` | Run the check manually on synthetic data. Verify preconditions and the exact failure ID. |
+| `roundtrip` | CSV rewriting changes the symptom. Investigate encoding, quoting or line endings locally. |
+| `disclosure` | Review the script, labels, arguments and headings for private text. Use an independent synthetic fixture if necessary. |
+| `replacement` or `control` | The search found no verified pair. Check whether the bug requires a specific value or whether valid inputs can pass. |
+| `unstable` or `replay` | Remove randomness, external state and assumptions about filenames. |
+| `changed` | Start a fresh preview and review all files again. |
+
+For JSON automation, see the [review format](https://github.com/Aceisweird/fake-repro/blob/main/docs/automation.md). For a realistic check, try the [pandas leading-zero example](https://github.com/Aceisweird/fake-repro/tree/main/examples/pandas).
 
 [Validation](research/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)

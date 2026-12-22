@@ -1,6 +1,10 @@
 # Security
 
-Report concerns privately through GitHub private vulnerability reporting when enabled. Otherwise request a private contact route without posting details. Use synthetic examples only.
+Use [GitHub private reporting](https://github.com/Aceisweird/fake-repro/security/advisories/new) when available. If the form is unavailable, open an issue requesting a private contact route without describing the problem. Never post original data, review JSON, logs or scripts containing private information.
+
+Include the affected version, OS, interpreter version, expected behavior and a minimal synthetic example. Please allow time for a coordinated fix before public disclosure. Security fixes target the latest release and the development branch. Older versions have no guaranteed backports.
+
+## Trust boundaries
 
 - Check scripts execute local code with your permissions and see the originals. Review imports, logging, interpreter paths and network access. Use a disposable offline environment for sensitive data.
 - Each observation uses a fresh temporary folder. Keep the OS temporary folder and output location local and access-controlled. Interruptions and crashes can leave copies. Ordinary deletion cannot guarantee erasure.

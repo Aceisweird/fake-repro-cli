@@ -1,0 +1,9 @@
+# Changelog
+
+## Unreleased
+
+- Added optional verification time and review size budgets.
+- Prefiltered private substring checks for high-cardinality inputs.
+- Clarified the starter diagnosis for either ordering of the two IDs.
+- Added a pandas example, JSON review reference and troubleshooting guide.
+- Added minimum Rust checks, history and dependency audits, repeatable demo benchmarks and candidate archives with SHA-256 checksums.

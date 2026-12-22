@@ -1,0 +1,5 @@
+command = ["python", "check.py", "{csv}"]
+failure = "zeros"
+expected = "Preserve each digit in a product code."
+actual = "Numeric type inference drops leading zeros."
+requires = "Python 3.12 with pandas 3.0.1"

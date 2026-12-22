@@ -31,3 +31,4 @@ build/
 .pytest_cache/
 .coverage*
 htmlcov/
+!examples/pandas/products.csv
