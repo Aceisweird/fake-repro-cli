@@ -50,6 +50,7 @@ pub fn json_review(review: &Review, exported: bool) -> String {
             "before":{"rows":review.before.0,"columns":review.before.1},
             "after":{"rows":review.after.0,"columns":review.after.1},
             "failure":review.marker,"control":"PASS","kept_headers":review.headers,
+            "public_words":review.public_words,
             "edit":review.change, "files":files
         })
     )
@@ -156,18 +157,22 @@ impl Terminal {
             self.accent("PASS")
         )
         .unwrap();
-        let kept = result
-            .headers
-            .iter()
-            .map(|s| visible(s))
-            .collect::<Vec<_>>()
-            .join(", ");
-        writeln!(
-            view,
-            "  Original headers kept   {}",
-            if kept.is_empty() { "none" } else { &kept }
-        )
-        .unwrap();
+        for (label, values) in [
+            ("Original headers kept", &result.headers),
+            ("Public words", &result.public_words),
+        ] {
+            let list = values
+                .iter()
+                .map(|s| visible(s))
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(
+                view,
+                "  {label}   {}",
+                if list.is_empty() { "none" } else { &list }
+            )
+            .unwrap();
+        }
         let edit = &result.change;
         writeln!(
             view,

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Excluded fixed instructions and filenames from disclosure matches. Added exact normalized `public_words` exceptions, visible in both review formats, and numeric CSV locations for matches.
+
 - Added optional verification time and review size budgets.
 - Prefiltered private substring checks for high-cardinality inputs.
 - Clarified the starter diagnosis for either ordering of the two IDs.

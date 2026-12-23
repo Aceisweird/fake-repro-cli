@@ -16,6 +16,8 @@ struct Settings {
     actual: String,
     #[serde(default)]
     keep_headers: Vec<String>,
+    #[serde(default)]
+    public_words: Vec<String>,
     delimiter: Option<char>,
     requires: Option<String>,
 }
@@ -36,6 +38,7 @@ pub struct Recipe {
     pub actual: String,
     pub requires: String,
     pub keep: BTreeSet<String>,
+    pub public_words: BTreeSet<String>,
     pub delimiter: u8,
 }
 
@@ -154,6 +157,17 @@ impl Recipe {
                 "List only shareable column names.",
             ));
         }
+        if settings
+            .public_words
+            .iter()
+            .any(|word| word.trim().is_empty() || word.chars().any(char::is_control))
+        {
+            return Err(Blocked::input(
+                "public_words",
+                "Invalid public word.",
+                "List only nonempty, printable words that are safe to share.",
+            ));
+        }
         let delimiter = settings.delimiter.unwrap_or(',');
         if !matches!(delimiter, ',' | ';' | '|' | '\t') {
             return Err(Blocked::input(
@@ -189,6 +203,7 @@ impl Recipe {
                 .transpose()?
                 .unwrap_or_default(),
             keep: settings.keep_headers.into_iter().collect(),
+            public_words: settings.public_words.into_iter().collect(),
             delimiter: delimiter as u8,
         })
     }
@@ -218,12 +233,19 @@ impl Recipe {
         args
     }
 
-    pub fn replay_command(&self, names: &[String]) -> String {
+    pub fn replay_command(&self, names: &[String], mark: &str) -> String {
         let program = if self.runtime == "py" {
             "py -3"
         } else {
             &self.runtime
         };
-        format!("{program} {}", self.arguments(names).join(" "))
+        let mut args = self.arguments(names);
+        // Only the trailing arguments correspond to slots and recipe words.
+        for (arg, source) in args.iter_mut().rev().zip(self.args.iter().rev()) {
+            if matches!(source, Argument::Word(_)) {
+                *arg = format!("{mark}{arg}{mark}");
+            }
+        }
+        format!("{mark}{program}{mark} {}", args.join(" "))
     }
 }

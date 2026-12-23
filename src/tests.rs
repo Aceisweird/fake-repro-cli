@@ -64,7 +64,7 @@ fn launcher_and_replay_share_python_flags() {
         ["-I", "-B", "check.py", "failing.csv"]
     );
     assert_eq!(
-        r.replay_command(&filenames("failing", 1)),
+        r.replay_command(&filenames("failing", 1), ""),
         "py -3 -I -B check.py failing.csv"
     );
 }
@@ -347,8 +347,13 @@ fn disclosure_guard_covers_dropped_columns_and_comments() {
     assert!(Guard::new(&input, &r).is_err());
     let g = guard_for(&input);
     assert!(
-        g.check_output(&Files::from([("file".into(), b"xCLIENT183y".to_vec())]))
-            .is_err()
+        g.check_output(
+            &Files::from([("file".into(), b"xCLIENT183y".to_vec())]),
+            &[],
+            &[input[0].encode()],
+            b','
+        )
+        .is_err()
     );
 }
 
@@ -361,6 +366,20 @@ fn approved_heading_can_still_be_private_data() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn public_declarations_do_not_relax_replacement() {
+    let data = [parse(b"customer_id,value\ncustomer_id,demo-17\n")];
+    let mut recipe = Recipe::load(None).unwrap();
+    recipe.public_words = ["customer_id", "value", "demo-17"]
+        .map(str::to_owned)
+        .into();
+    let guard = Guard::new(&data, &recipe).unwrap();
+    let fake = invent(&data, &guard, 0).unwrap();
+    assert_eq!(fake[0].header[0], "customer_id");
+    assert_ne!(fake[0].header[1], "value");
+    assert!(fake[0].rows[0].iter().all(|s| guard.clear(s)));
 }
 
 #[test]
@@ -487,6 +506,11 @@ fn indexed_screening_still_finds_normalized_values() {
     let guard = guard_for(&[parse(csv.as_bytes())]);
     for (text, safe) in [("beforeSTRASSE42after", false), ("stranger", true)] {
         let files = Files::from([("file".into(), text.as_bytes().to_vec())]);
-        assert_eq!(guard.check_output(&files).is_ok(), safe);
+        assert_eq!(
+            guard
+                .check_output(&files, &[], &[csv.as_bytes().to_vec()], b',')
+                .is_ok(),
+            safe
+        );
     }
 }

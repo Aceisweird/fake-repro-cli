@@ -491,6 +491,213 @@ fn source_values_in_removed_columns_block_export() {
     assert_eq!(result["code"], "disclosure");
 }
 
+fn starter_with_word(word: &str) -> TempDir {
+    let csv = format!("customer_id,zzq\na-real-1,{word}\nb-real-2,{word}\n\"b-real-2 \",{word}\n");
+    let dir = project(CHECK, &csv);
+    fs::write(dir.path().join("repro.toml"), SAMPLE).unwrap();
+    dir
+}
+
+#[test]
+fn fixed_instructions_and_filenames_do_not_block_reviews() {
+    for word in [
+        "review",
+        "replay",
+        "control",
+        "privacy",
+        "folder",
+        "before",
+        "following",
+        "matching",
+        "observed",
+        "failing.csv",
+        "check.py",
+    ] {
+        let dir = starter_with_word(word);
+        let review = response(dir.path(), &["run", "private.csv", "--json"], 0);
+        assert_eq!(review["status"], "review", "{word}");
+        assert_eq!(review["public_words"], serde_json::json!([]));
+    }
+}
+
+#[test]
+fn public_words_are_explicit_and_visible_in_both_reviews() {
+    for word in ["IN", "open", "true"] {
+        let dir = starter_with_word(word);
+        let args = ["run", "private.csv", "--json"];
+        let error = response(dir.path(), &args, 3);
+        assert_eq!(error["code"], "disclosure");
+        assert!(error["message"].as_str().unwrap().contains("script"));
+        assert!(error["hint"].as_str().unwrap().contains("public_words"));
+        fs::write(
+            dir.path().join("repro.toml"),
+            format!("{SAMPLE}\npublic_words = [\"{word}\"]"),
+        )
+        .unwrap();
+        let review = response(dir.path(), &args, 0);
+        assert_eq!(review["public_words"], serde_json::json!([word]));
+        let plain = run(dir.path(), &["run", "private.csv", "--plain"]);
+        assert!(plain.status.success());
+        assert!(
+            String::from_utf8(plain.stdout)
+                .unwrap()
+                .lines()
+                .any(|line| line.contains("Public words") && line.ends_with(word))
+        );
+    }
+}
+
+#[test]
+fn disclosure_reports_only_the_source_coordinates_and_part() {
+    for (part, script, recipe) in [
+        ("script", "print('Canary773')", SAMPLE.to_owned()),
+        ("script", "# Canary773", SAMPLE.to_owned()),
+        ("expected", "", SAMPLE.replace("survive", "Canary773")),
+        ("actual", "", SAMPLE.replace("removes", "Canary773")),
+        (
+            "requires",
+            "",
+            format!("{SAMPLE}\nrequires = 'needs Canary773'"),
+        ),
+        (
+            "argument",
+            "",
+            SAMPLE.replace("\"{csv}\"", "\"{csv}\", \"Canary773\""),
+        ),
+        (
+            "heading",
+            "",
+            SAMPLE.replace("[\"customer_id\"]", "[\"Canary773\"]"),
+        ),
+    ] {
+        let dir = project(
+            script,
+            if part == "heading" {
+                "Canary773\nabc\n"
+            } else {
+                "customer_id\nabc\n"
+            },
+        );
+        fs::write(
+            dir.path().join("second.csv"),
+            "x,HiddenColumn\n1,y\n2,Canary773\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("repro.toml"),
+            recipe.replace("\"{csv}\"", "\"{csv}\", \"{csv2}\""),
+        )
+        .unwrap();
+        let error = response(
+            dir.path(),
+            &["run", "private.csv", "second.csv", "--json"],
+            3,
+        );
+        assert_eq!(error["code"], "disclosure");
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains(part), "{message}");
+        assert!(message.contains("CSV 2, column 2, row 3"), "{message}");
+        assert!(!error.to_string().contains("HiddenColumn"));
+    }
+}
+
+#[test]
+fn public_words_never_exempt_longer_values_or_secrets() {
+    let dir = project(
+        "# open-account-smith",
+        "record_key\nopen\nopen-account-smith\n",
+    );
+    let recipe = SAMPLE.replace("[\"customer_id\"]", "[]");
+    for word in ["open", "someone@example.org", "/home/example/file"] {
+        fs::write(
+            dir.path().join("repro.toml"),
+            format!("{recipe}\npublic_words = ['{word}']"),
+        )
+        .unwrap();
+        if word != "open" {
+            fs::write(dir.path().join("check.py"), "print('PASS')").unwrap();
+        }
+        let error = response(dir.path(), &["run", "private.csv", "--json"], 3);
+        assert_eq!(error["code"], "disclosure");
+        assert!(!error.to_string().contains("smith"));
+    }
+}
+
+#[test]
+fn output_match_locates_a_removed_cell_and_respects_exact_public_words() {
+    let dir = starter_with_word("demo-1");
+    let args = ["run", "private.csv", "--json"];
+    let error = response(dir.path(), &args, 3);
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.contains("output file") && message.contains("CSV 1, column 2, row 2"),
+        "{message}"
+    );
+    assert!(!message.contains("demo-1"));
+    fs::write(
+        dir.path().join("repro.toml"),
+        format!("{SAMPLE}\npublic_words = ['ＤＥＭＯ-1']"),
+    )
+    .unwrap();
+    assert_eq!(response(dir.path(), &args, 0)["status"], "review");
+}
+
+#[test]
+fn public_words_do_not_keep_original_cells_or_headings() {
+    let dir = project(CHECK, "customer_id,value\nopen,first\nopen ,second\n");
+    let args = ["run", "private.csv", "--json"];
+    fs::write(
+        dir.path().join("repro.toml"),
+        format!("{SAMPLE}\npublic_words = ['OPEN']"),
+    )
+    .unwrap();
+    let error = response(dir.path(), &args, 3);
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("CSV 1, column 2, row 1")
+    );
+    fs::write(
+        dir.path().join("repro.toml"),
+        format!("{SAMPLE}\npublic_words = ['OPEN', 'value']"),
+    )
+    .unwrap();
+    let review = response(dir.path(), &args, 0);
+    for name in ["failing.csv", "control.csv"] {
+        let csv = review["files"][name].as_str().unwrap();
+        assert!(!csv.contains("open") && !csv.contains("value"));
+    }
+}
+
+#[test]
+fn readme_matches_must_be_entirely_fixed_to_be_exempt() {
+    for (word, args, status) in [
+        ("failing.csv Canary773", "\"{csv}\", \"Canary773\"", 3),
+        ("Blue Orchid", "\"Blue\", \"{csv}\", \"Orchid\"", 0),
+        ("Blue Orchid", "\"{csv}\", \"Blue\", \"Orchid\"", 3),
+    ] {
+        let dir = starter_with_word(word);
+        fs::write(
+            dir.path().join("repro.toml"),
+            SAMPLE.replace("\"{csv}\"", args),
+        )
+        .unwrap();
+        fs::write(
+            dir.path().join("check.py"),
+            CHECK.replace(
+                "sys.argv[1]",
+                "next(s for s in sys.argv if s.endswith('.csv'))",
+            ),
+        )
+        .unwrap();
+        let result = response(dir.path(), &["run", "private.csv", "--json"], status);
+        if status != 0 {
+            assert_eq!(result["code"], "disclosure");
+        }
+    }
+}
+
 #[test]
 fn private_workspace_is_removed_after_errors() {
     let dir = project("raise RuntimeError('error')", PRIVATE);

@@ -55,6 +55,18 @@ python -I -B starter/check.py examples/manual/control.csv
 - Use `--plain` for plain text or `--json` for a complete local review. To export noninteractively, review every file, then repeat the command with `--out report --approve FULL_REVIEW_ID`. Changed filenames or bytes invalidate approval.
 - Exit codes are 0 for success, 2 for usage or input errors, 3 for blocked reproduction, 4 for export errors or cancellation, and 130 for interruption.
 
+### When a public word matches the check
+
+The guard screens the check, recipe text and generated data against the original CSVs, including removed rows and columns. It ignores matches confined to the built-in instructions and fixed filenames. A disclosure error for a match identifies the part and gives the CSV number in command-line order, column and row. All start at 1 and the header is row 1. Output files are numbered in review order.
+
+First remove private text from the check or recipe. If an ordinary word such as `IN` collides with Python syntax, add it to the recipe **only if it is safe to share everywhere it occurs**.
+
+```toml
+public_words = ["IN", "open"]
+```
+
+The optional list applies to whole values and headings after Unicode normalization, case folding and trimming. Listing `open` leaves `open-account-smith` protected. Cells still get invented values and only `keep_headers` preserves headings. Both plain and JSON reviews show the declarations, including unused entries. Checks for likely credentials and private paths still apply.
+
 ## What gets shared
 
 Fake Repro tries likely ID collisions, applies [delta debugging](https://www.st.cs.uni-saarland.de/publications/details/zeller-tse-2002/) to rows and columns, invents replacements, and searches for a one-field passing control. It replays the exact files in fresh folders. A blocked run may still have a solution outside the search.
@@ -72,6 +84,6 @@ The proposed folder contains failing and control CSVs, the check and replay inst
 | `unstable` or `replay` | Remove randomness, external state and assumptions about filenames. |
 | `changed` | Start a fresh preview and review all files again. |
 
-For JSON automation, see the [review format](https://github.com/Aceisweird/fake-repro/blob/main/docs/automation.md). For a realistic check, try the [pandas leading-zero example](https://github.com/Aceisweird/fake-repro/tree/main/examples/pandas).
+For JSON automation, see the [review format](docs/automation.md). For a realistic check, try the [pandas leading-zero example](examples/pandas/README.md).
 
 [Validation](research/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)

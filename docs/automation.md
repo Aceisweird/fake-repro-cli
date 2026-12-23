@@ -11,6 +11,7 @@ Run `fake-repro demo --json` or add `--json` to a run. Parse stdout as one UTF-8
 | `failure`, `control` | Confirmed failure marker and passing verdict |
 | `edit` | Zero-based file, row and column plus old and new text. Row −1 means a heading. |
 | `tests`, `kept_headers` | Process count and approved headings retained |
+| `public_words` | All public words declared in the recipe, including unused entries. The default is an empty array. |
 
 On failure read `code`, `message` and `hint` instead of the success fields. Check the exit code too. A missing or malformed response must stop automation.
 

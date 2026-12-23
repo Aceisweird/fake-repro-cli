@@ -20,6 +20,7 @@ pub struct Review {
     pub change: Change,
     pub calls: u32,
     pub headers: BTreeSet<String>,
+    pub public_words: BTreeSet<String>,
     pub marker: String,
 }
 
@@ -132,10 +133,9 @@ pub fn reproduce(
     if canonical != inputs {
         originals.extend(canonical.iter().map(Sha256::digest));
     }
-    drop(inputs);
     minimize(&mut tables, &mut canonical, &mut runner)?;
     let (fake, control, change) = find_pair(&tables, &guard, &mut runner)?;
-    let files = bundle::assemble(&recipe, &fake, &control, &change);
+    let bundle::Bundle { files, fixed } = bundle::assemble(&recipe, &fake, &control, &change);
     let bytes: usize = files.values().map(Vec::len).sum();
     if max_review_bytes.is_some_and(|max| bytes > max as usize) {
         return Err(Blocked::stop(
@@ -154,7 +154,7 @@ pub fn reproduce(
             "Check whether only shared headings and empty cells remain. Keep this case local.",
         ));
     }
-    guard.check_output(&files)?;
+    guard.check_output(&files, &fixed, &inputs, recipe.delimiter)?;
     runner.replay(&files)?;
     let headers = fake
         .iter()
@@ -171,5 +171,6 @@ pub fn reproduce(
         calls: runner.calls,
         headers,
         marker: recipe.marker(),
+        public_words: recipe.public_words,
     })
 }

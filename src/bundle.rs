@@ -5,6 +5,7 @@ use crate::{
     table::Table,
 };
 use sha2::{Digest, Sha256};
+use std::ops::Range;
 
 pub fn fingerprint(files: &Files) -> String {
     let mut digest = Sha256::new();
@@ -22,12 +23,17 @@ pub fn fingerprint(files: &Files) -> String {
     id
 }
 
-pub fn assemble(recipe: &Recipe, fake: &[Table], control: &[Table], change: &Change) -> Files {
+pub struct Bundle {
+    pub files: Files,
+    pub fixed: Vec<Range<usize>>,
+}
+
+pub fn assemble(recipe: &Recipe, fake: &[Table], control: &[Table], change: &Change) -> Bundle {
     let mut files = Files::new();
     let mut commands = Vec::new();
     for (prefix, data) in [("failing", fake), ("control", control)] {
         let names = filenames(prefix, data.len());
-        commands.push(recipe.replay_command(&names));
+        commands.push(recipe.replay_command(&names, "\0"));
         files.extend(names.into_iter().zip(data.iter().map(Table::encode)));
     }
     files.insert(
@@ -37,25 +43,31 @@ pub fn assemble(recipe: &Recipe, fake: &[Table], control: &[Table], change: &Cha
     let position = if change.row < 0 {
         "header".to_owned()
     } else {
-        format!("row {}", change.row + 1)
+        format!("row \0{}\0", change.row + 1)
     };
     let requires = if !recipe.requires.is_empty() {
-        &recipe.requires
+        format!("\0{}\0", recipe.requires)
     } else if recipe.python() {
-        "Python 3.11+"
+        "Python 3.11+".to_owned()
     } else {
-        &recipe.runtime
+        format!("\0{}\0", recipe.runtime)
     };
-    let instructions = format!(
-        r#"# Reproduction · {failure}
+    let file = change.file + 1;
+    let column = change.column + 1;
+    let old = serde_json::json!(change.old);
+    let new = serde_json::json!(change.new);
+    // Mark substitutions before rendering. Labels and arguments reject control
+    // characters, and JSON escapes them in generated cells, so NUL is reserved.
+    let marked = format!(
+        r#"# Reproduction · {m}{failure}{m}
 
 **Expected**
 
-    {expected}
+    {m}{expected}{m}
 
 **Observed**
 
-    {actual}
+    {m}{actual}{m}
 
 ## Replay
 
@@ -67,11 +79,11 @@ Review the script before running it. Use this folder and the following environme
 {commands}
 ```
 
-Both commands should exit 0. The first prints `{marker}` and the second prints `PASS`.
+Both commands should exit 0. The first prints `FAIL {m}{failure}{m}` and the second prints `PASS`.
 
-The control changes file {file}, {position}, column {column} (JSON strings).
+The control changes file {m}{file}{m}, {position}, column {m}{column}{m} (JSON strings).
 
-    {old} -> {new}
+    {m}{old}{m} -> {m}{new}{m}
 
 Matching results establish the symptom. Privacy and root cause require separate review.
 "#,
@@ -79,12 +91,19 @@ Matching results establish the symptom. Privacy and root cause require separate 
         expected = recipe.expected,
         actual = recipe.actual,
         commands = commands.join("\n"),
-        marker = recipe.marker(),
-        file = change.file + 1,
-        column = change.column + 1,
-        old = serde_json::json!(change.old),
-        new = serde_json::json!(change.new)
+        m = '\0',
     );
+    let mut instructions = String::new();
+    let mut fixed = Vec::new();
+    let mut offset = 0;
+    for (index, part) in marked.split('\0').enumerate() {
+        instructions.push_str(part);
+        let end = offset + crate::privacy::fold(part).len();
+        if index % 2 == 0 {
+            fixed.push(offset..end);
+        }
+        offset = end;
+    }
     files.insert("README.md".to_owned(), instructions.into_bytes());
-    files
+    Bundle { files, fixed }
 }
