@@ -10,7 +10,7 @@ Fake Repro turns a failing CSV into a small, runnable example with invented valu
 
 ## Try the example
 
-Already have a binary? Run `./fake-repro demo` from the extracted folder, or `.\fake-repro.exe demo` in PowerShell. The built-in demo needs Python. To install from source, clone the repository and follow the steps below.
+Already have a binary? Verify the download against its matching `.sha256` file before extracting it. Run `./fake-repro demo` from the extracted folder, or `.\fake-repro.exe demo` in PowerShell. The built-in demo needs Python. To install from source, clone the repository and follow the steps below.
 
 Use stable Rust 1.88+ and Python 3.11+ for the example. On Windows, the CLI can use the `py -3` launcher when Python is absent from PATH. From this checkout, run `cargo run --locked --release -- demo` or install the CLI.
 

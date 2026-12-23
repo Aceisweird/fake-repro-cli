@@ -38,8 +38,8 @@ jobs:
       - run: /usr/bin/time -v python tools/benchmark.py target/release/fake-repro --runs 2
       - run: python -m pip install -r research/requirements.txt
       - run: python -m pip install ruff==0.17.8
-      - run: ruff check starter research
-      - run: ruff format --check starter research
+      - run: ruff check starter research tools
+      - run: ruff format --check starter research tools
       - run: python -m research.probe
       - run: python -m research.compare target/release/fake-repro
       - run: target/release/fake-repro run examples/pandas/products.csv -r examples/pandas/repro.toml --timeout 30 --plain

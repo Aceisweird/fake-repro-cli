@@ -1,9 +1,11 @@
 name: Release candidates
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [launch/public-readiness]
   push:
     branches: [launch/public-readiness]
-    paths: ['src/**', 'starter/**', 'Cargo.*', 'tools/package.py', '.github/workflows/candidates.yml', 'README.md', 'SECURITY.md', 'LICENSE']
+    paths: ['src/**', 'starter/**', 'Cargo.*', 'tools/package.py', '.github/workflows/candidates.yml', 'docs/binary.md', 'SECURITY.md', 'LICENSE']
 permissions:
   contents: read
 jobs:
@@ -15,7 +17,7 @@ jobs:
           - {os: ubuntu-latest, target: x86_64-unknown-linux-gnu}
           - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu}
           - {os: windows-latest, target: x86_64-pc-windows-msvc}
-          - {os: windows-latest, target: aarch64-pc-windows-msvc}
+          - {os: windows-11-arm, target: aarch64-pc-windows-msvc}
           - {os: macos-15, target: aarch64-apple-darwin}
           - {os: macos-15-intel, target: x86_64-apple-darwin}
     runs-on: ${{ matrix.os }}
@@ -25,16 +27,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
       - run: rustup target add ${{ matrix.target }}
+      - name: Test on native Windows ARM64
+        if: matrix.target == 'aarch64-pc-windows-msvc'
+        run: |
+          if ($env:RUNNER_ARCH -ne 'ARM64' -or [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'Arm64') {
+            throw 'Windows ARM64 runner required'
+          }
+          rustc -Vv
+          cargo test --locked --target $env:TARGET -- --test-threads 3
       - run: cargo build --locked --release --target ${{ matrix.target }}
       - run: python tools/package.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: fake-repro-${{ matrix.target }}
-          path: dist/*
+          path: dist/fake-repro-*-${{ matrix.target }}.*
           if-no-files-found: error
           retention-days: 14
