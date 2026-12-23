@@ -254,15 +254,7 @@ impl Guard {
         ];
         parts.extend(self.approved.iter().map(|s| ("heading", s.as_str())));
         parts.extend(recipe.words().map(|word| ("argument", word)));
-        let decoded = unescape(script);
         parts.push(("script", script));
-        let joined = JOIN.replace_all(&decoded, "");
-        if joined != decoded {
-            parts.push(("script", &joined));
-        }
-        if decoded != script {
-            parts.push(("script", &decoded));
-        }
         parts.push(("argument", &recipe.runtime));
         parts.extend(
             recipe
@@ -278,6 +270,16 @@ impl Guard {
             if self.restricted(&key) {
                 return Err(self.matched(part, &key, tables));
             }
+        }
+        // Invisible characters are forbidden in the actual source. Decoding
+        // printable escapes (e.g. "\x00") is only for finding hidden matches.
+        let decoded = unescape(script);
+        let joined = JOIN.replace_all(&decoded, "");
+        if joined != decoded {
+            parts.push(("script", &joined));
+        }
+        if decoded != script {
+            parts.push(("script", &decoded));
         }
         let text = normalize(&parts.iter().map(|&(_, s)| s).collect::<Vec<_>>().join("\n"));
         if RISK.is_match(&text) {

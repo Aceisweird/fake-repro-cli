@@ -376,6 +376,22 @@ fn disclosure_guard_covers_dropped_columns_and_comments() {
 }
 
 #[test]
+fn escaped_nul_is_printable_but_decoded_secrets_still_block() {
+    let data = [parse(b"customer_id\nCanary773\n")];
+    let mut recipe = Recipe::load(None).unwrap();
+    recipe.script = r"field.partition('\x00')".into();
+    assert!(Guard::new(&data, &recipe).is_ok());
+    for script in [
+        "field.partition('\0')",
+        r"print('Can\x61ry773')",
+        r"open('\x2fhome/user')",
+    ] {
+        recipe.script = script.into();
+        assert!(Guard::new(&data, &recipe).is_err());
+    }
+}
+
+#[test]
 fn approved_heading_can_still_be_private_data() {
     assert!(
         Guard::new(
