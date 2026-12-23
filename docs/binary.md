@@ -32,4 +32,6 @@ On Windows, replace `./fake-repro` with `.\fake-repro.exe`. To save, add `--out 
 
 **Only run checks you trust.** They see the original data and run with your permissions. Keep inputs, temporary files and previews off synced drives. Review every output, including the script, before sharing. A passing check cannot guarantee privacy.
 
-[Full guide and source](https://github.com/Aceisweird/fake-repro) · [Security](SECURITY.md) · [MIT license](LICENSE)
+The archive includes `SECURITY.md` for reporting concerns and `LICENSE` for the MIT license.
+
+[Full guide and source](https://github.com/Aceisweird/fake-repro)
