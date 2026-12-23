@@ -22,7 +22,7 @@ jobs:
           go install github.com/zricethezav/gitleaks/v8@v8.24.3
           "$(go env GOPATH)/bin/gitleaks" git --redact --log-opts="--all" .
           git log --all --format='%ae%n%ce' | sort -u | awk '
-            !/@(users.noreply.github.com|noreply.github.com|github.com)$/ {n++}
+            !/@(users[.]noreply[.]github[.]com|noreply[.]github[.]com|github[.]com)$/ {n++}
             END {if (n) print "::warning::Review " n " non-GitHub email addresses privately before launch"}'
   dependencies:
     runs-on: ubuntu-latest
