@@ -671,6 +671,20 @@ fn output_match_locates_a_removed_cell_and_respects_exact_public_words() {
 }
 
 #[test]
+fn readme_substitutions_are_checked_against_removed_headings() {
+    let dir = project(CHECK, "customer_id,column 1\nabc,zzq\nabc ,zzq\n");
+    let path = dir.path().join("repro.toml");
+    let args = ["run", "private.csv", "--json"];
+    fs::write(&path, SAMPLE).unwrap();
+    let error = response(dir.path(), &args, 3);
+    assert_eq!(error["code"], "disclosure");
+    let message = error["message"].as_str().unwrap();
+    assert!(message.contains("output file 1") && message.contains("CSV 1, column 2, row 1"));
+    fs::write(path, format!("{SAMPLE}\npublic_words = ['COLUMN 1']")).unwrap();
+    assert_eq!(response(dir.path(), &args, 0)["status"], "review");
+}
+
+#[test]
 fn public_words_do_not_keep_original_cells_or_headings() {
     let dir = project(CHECK, "customer_id,value\nopen,first\nopen ,second\n");
     let args = ["run", "private.csv", "--json"];

@@ -188,16 +188,16 @@ impl Guard {
 
     // Index the small public text, never millions of input cells. A prefix
     // miss rules out a substring match. Every hit still needs an exact check.
-    fn private_match(
+    fn private_match<'a>(
         &self,
+        values: impl Iterator<Item = &'a String>,
         text: &str,
         minimum: usize,
         fixed: &[Range<usize>],
-    ) -> Option<(&str, usize)> {
-        let prefixes = (self.private.len() >= 1024 && text.len() <= 262_144)
+    ) -> Option<(&'a str, usize)> {
+        let prefixes = (values.size_hint().0 >= 1024 && text.len() <= 262_144)
             .then(|| text.as_bytes().windows(4).collect::<HashSet<_>>());
-        self.private
-            .iter()
+        values
             .map(String::as_str)
             .filter(|value| {
                 value.len() >= minimum
@@ -291,7 +291,7 @@ impl Guard {
                 (literal.as_str().trim(), literal.start())
             }))
             .find(|(key, _)| self.restricted(key))
-            .or_else(|| self.private_match(&text, 4, &[]))
+            .or_else(|| self.private_match(self.private.iter(), &text, 4, &[]))
             .or_else(|| {
                 self.headings
                     .iter()
@@ -347,7 +347,8 @@ impl Guard {
             .map(|bytes| std::str::from_utf8(bytes).expect("UTF-8 bundle"))
             .collect::<Vec<_>>();
         let folded = fold(&parts.join("\n"));
-        if let Some((key, pos)) = self.private_match(&folded, 6, fixed) {
+        let originals = self.private.iter().chain(&self.headings);
+        if let Some((key, pos)) = self.private_match(originals, &folded, 6, fixed) {
             // Reduction can remove the matching column or row. Reparse the
             // already validated originals one at a time, only on failure.
             let mut remaining = crate::table::MAX_CELLS;

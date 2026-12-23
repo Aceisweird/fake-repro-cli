@@ -6,6 +6,7 @@
 - Handle Ctrl-C and, on Unix, SIGTERM and SIGHUP during checks and export confirmation. Interrupted checks clean up temporary files and the prompt exits with code 130 without waiting for Enter.
 - Fixed panics when inventing numeric fields, embedded digits and leading-zero variants wider than 65,535 characters.
 - Reject an existing `--out` destination before running checks and still require exclusive creation at export.
+- Check generated output for unapproved headings even when reduction removed the original column.
 
 - Added optional verification time and review size budgets.
 - Prefiltered private substring checks for high-cardinality inputs.
