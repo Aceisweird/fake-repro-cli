@@ -262,6 +262,24 @@ fn leading_zeros_and_case_do_not_collapse() {
 }
 
 #[test]
+fn long_digit_components_preserve_width_and_significance() {
+    for width in [65_536, 130_000] {
+        let csv = format!(
+            "ref\npart|{}\n{}123\n123\n7\n",
+            "9".repeat(width),
+            "0".repeat(width - 3)
+        );
+        let input = [parse(csv.as_bytes())];
+        let fake = invent(&input, &guard_for(&input), 0).unwrap();
+        let rows = &fake[0].rows;
+        assert_eq!(rows[0][0], format!("x17|{}17", "0".repeat(width - 2)));
+        assert_eq!(rows[1][0], format!("{}718", "0".repeat(width - 3)));
+        assert_eq!(rows[2][0], "718");
+        assert_eq!(rows[3][0], "9");
+    }
+}
+
+#[test]
 fn no_collisions_with_removed_fields_or_controls() {
     let input = [parse(b"ref\nDEMO-17\nDeMo-18 \nCanary773\nCanary773 \n")];
     let guard = guard_for(&input);

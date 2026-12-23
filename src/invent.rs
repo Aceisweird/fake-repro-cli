@@ -38,16 +38,27 @@ fn numeric(s: &str) -> &str {
     if n.is_empty() { "0" } else { n }
 }
 
+// CSV fields can exceed the formatter's width limit. Keep the rightmost
+// digits of a long serial and pad shorter ones without a format width.
+fn fit_digits(digits: &str, width: usize, fill: char) -> String {
+    let mut out = String::with_capacity(width);
+    out.extend(std::iter::repeat_n(
+        fill,
+        width.saturating_sub(digits.len()),
+    ));
+    out.push_str(&digits[digits.len().saturating_sub(width)..]);
+    out
+}
+
 fn replacement(body: &str, serial: usize, style: usize) -> String {
     if style != 2 {
         if let Some(c) = NUMBER.captures(body) {
             let width = numeric(&c[2]).len();
-            let n = format!("{serial:7>width$}");
             let mut token = format!(
                 "{}{}{}",
                 &c[1],
                 "0".repeat(c[2].len() - width),
-                &n[n.len() - width..]
+                fit_digits(&serial.to_string(), width, '7')
             );
             if let Some(fraction) = c.get(3) {
                 token.push('.');
@@ -66,9 +77,7 @@ fn replacement(body: &str, serial: usize, style: usize) -> String {
         let shaped = PART.replace_all(body, |c: &Captures<'_>| {
             let part = &c[0];
             if digits(part) {
-                let width = part.len();
-                let n = format!("{serial:0width$}");
-                n[n.len() - width..].to_owned()
+                fit_digits(&serial.to_string(), part.len(), '0')
             } else {
                 format!(
                     "{}{serial}",
@@ -111,7 +120,7 @@ fn group(body: &str, style: usize) -> (Kind, Cow<'_, str>) {
 
 fn variant(kind: Kind, original: &str, token: &str) -> String {
     match kind {
-        Kind::Number => format!("{token:0>width$}", width = original.len()),
+        Kind::Number => fit_digits(token, original.len(), '0'),
         Kind::Case if original.bytes().all(|b| b.is_ascii_uppercase()) => {
             token.to_ascii_uppercase()
         }

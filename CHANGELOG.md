@@ -4,6 +4,7 @@
 
 - Excluded fixed instructions and filenames from disclosure matches. Added exact normalized `public_words` exceptions, visible in both review formats, and numeric CSV locations for matches.
 - Handle Ctrl-C and, on Unix, SIGTERM and SIGHUP during checks and export confirmation. Interrupted checks clean up temporary files and the prompt exits with code 130 without waiting for Enter.
+- Fixed panics when inventing numeric fields, embedded digits and leading-zero variants wider than 65,535 characters.
 
 - Added optional verification time and review size budgets.
 - Prefiltered private substring checks for high-cardinality inputs.

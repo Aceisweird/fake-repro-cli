@@ -469,6 +469,19 @@ fn invalid_customer_examples_are_not_successes() {
 }
 
 #[test]
+fn long_digit_fields_reproduce_without_panicking() {
+    for width in [65_536, 130_000] {
+        let digits = "9".repeat(width);
+        let dir = project(CHECK, &format!("customer_id\n{digits}\n\"{digits} \"\n"));
+        fs::write(dir.path().join("repro.toml"), SAMPLE).unwrap();
+        let review = response(dir.path(), &["run", "private.csv", "--json"], 0);
+        let csv = review["files"]["failing.csv"].as_str().unwrap();
+        assert_eq!(csv.lines().nth(1).unwrap().len(), width);
+        assert!(!csv.contains(&digits));
+    }
+}
+
+#[test]
 fn short_literals_and_combined_identifiers_are_screened() {
     for source in [
         "key = 'Can' 'ary773'",
