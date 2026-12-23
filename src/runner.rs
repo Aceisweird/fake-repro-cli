@@ -331,6 +331,9 @@ impl<'a> Runner<'a> {
         let root = work.path();
         let result = self.staged(root, files, names, replay);
         local::cleanup(work)?;
+        if CANCELLED.load(Ordering::Relaxed) {
+            return Err(Blocked::interrupted());
+        }
         self.remaining()?;
         result
     }

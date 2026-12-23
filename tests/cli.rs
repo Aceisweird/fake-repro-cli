@@ -895,3 +895,116 @@ fn review_size_and_deadline_block_before_export() {
         assert_eq!(result["code"], "usage");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn signals_stop_the_check_and_remove_private_staging() {
+    use std::{thread, time::Duration};
+
+    fn kill(signal: &str, pid: u32) -> bool {
+        Command::new("kill")
+            .arg(signal)
+            .arg(pid.to_string())
+            .output()
+            .unwrap()
+            .status
+            .success()
+    }
+
+    let script = r#"import os, sys, time
+assert open(sys.argv[1]).read().splitlines()[1]
+with open('check.pid', 'w') as f:
+    print(os.getpid(), file=f)
+time.sleep(15)
+"#;
+    for signal in ["-INT", "-TERM", "-HUP"] {
+        let dir = project(script, PRIVATE);
+        let staging = dir.path().join("staging");
+        fs::create_dir(&staging).unwrap();
+        let mut cli = Command::new(BIN)
+            .current_dir(dir.path())
+            .env("TMPDIR", &staging)
+            .args(["run", "private.csv", "--json"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        // Synchronize on a running check with the private copy already staged.
+        let start = Instant::now();
+        let check = loop {
+            if let Some(entry) = fs::read_dir(&staging).unwrap().next()
+                && let Ok(pid) = fs::read_to_string(entry.unwrap().path().join("check.pid"))
+                && let Ok(pid) = pid.trim().parse::<u32>()
+            {
+                break pid;
+            }
+            if start.elapsed() > Duration::from_secs(8) || cli.try_wait().unwrap().is_some() {
+                let _ = cli.kill();
+                let _ = cli.wait();
+                panic!("check failed to start for {signal}");
+            }
+            thread::sleep(Duration::from_millis(10));
+        };
+        let sent = kill(signal, cli.id());
+        let status = cli.wait().unwrap();
+        let survived = kill("-0", check);
+        if survived {
+            kill("-KILL", check);
+        }
+        assert!(sent && !survived, "{signal} did not stop the check");
+        assert_eq!(status.code(), Some(130), "{signal}");
+        assert_eq!(fs::read_dir(staging).unwrap().count(), 0, "{signal}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn signals_cancel_the_export_prompt_without_enter() {
+    let dir = tempfile::tempdir().unwrap();
+    let test = r#"
+import os, pty, select, signal, sys, time
+
+for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.execl(sys.argv[1], sys.argv[1], "demo", "--rows", "2", "--plain", "--out", "report")
+    try:
+        output = b""
+        deadline = time.monotonic() + 30
+        while b"Type export to write these files" not in output:
+            ready, _, _ = select.select([terminal], [], [], max(0, deadline - time.monotonic()))
+            assert ready, "timed out waiting for export prompt"
+            chunk = os.read(terminal, 4096)
+            assert chunk, "CLI exited before the export prompt"
+            output += chunk
+        if sig == signal.SIGINT:
+            os.write(terminal, b"\x03")
+        else:
+            os.kill(pid, sig)
+        deadline = time.monotonic() + 3
+        while True:
+            done, status = os.waitpid(pid, os.WNOHANG)
+            if done:
+                pid = None
+                break
+            assert time.monotonic() < deadline, f"prompt ignored {sig.name}"
+            time.sleep(0.01)
+        assert os.waitstatus_to_exitcode(status) == 130, (sig.name, status)
+        assert not os.path.exists("report"), sig.name
+    finally:
+        if pid is not None:
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(terminal)
+"#;
+    let status = ["python3", "python"]
+        .into_iter()
+        .find_map(|python| {
+            Command::new(python)
+                .current_dir(dir.path())
+                .args(["-I", "-B", "-c", test, BIN])
+                .status()
+                .ok()
+        })
+        .expect("Python is required for the terminal test");
+    assert!(status.success());
+}

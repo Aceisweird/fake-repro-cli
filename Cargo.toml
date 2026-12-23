@@ -18,7 +18,7 @@ include = [
 [dependencies]
 caseless = "0.2"
 clap = { version = "4.5", features = ["derive"] }
-ctrlc = "3.5"
+ctrlc = { version = "3.5", features = ["termination"] }
 process-wrap = { version = "11", features = ["std"] }
 regex = "1.11"
 serde = { version = "1", features = ["derive"] }

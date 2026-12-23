@@ -18,10 +18,12 @@ use recipe::Recipe;
 use runner::{CANCELLED, Limits};
 use std::{
     env,
-    io::{self, BufRead, IsTerminal},
+    io::{self, IsTerminal},
     path::PathBuf,
     process::ExitCode,
-    sync::atomic::Ordering,
+    sync::{atomic::Ordering, mpsc},
+    thread,
+    time::Duration,
 };
 
 #[derive(Parser)]
@@ -127,7 +129,37 @@ struct Options {
     plain: bool,
 }
 
+fn confirm_export() -> Result<bool> {
+    ui::print("  Type export to write these files, or Enter to cancel  > ")?;
+    // Terminal reads can restart after a signal. Only this worker may block
+    // on stdin, so the main thread can still return through normal cleanup.
+    let (send, receive) = mpsc::channel();
+    thread::Builder::new().spawn(move || {
+        let mut line = String::new();
+        let answer = io::stdin()
+            .read_line(&mut line)
+            .map(|_| line.trim_end_matches(['\r', '\n']) == "export");
+        let _ = send.send(answer);
+    })?;
+    loop {
+        let result = receive.recv_timeout(Duration::from_millis(10));
+        if CANCELLED.load(Ordering::Relaxed) {
+            return Err(Blocked::interrupted());
+        }
+        match result {
+            Ok(answer) => return Ok(answer?),
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                return Err(io::Error::from(io::ErrorKind::BrokenPipe).into());
+            }
+        }
+    }
+}
+
 fn save(options: &Options, review: &engine::Review) -> Result<()> {
+    if CANCELLED.load(Ordering::Relaxed) {
+        return Err(Blocked::interrupted());
+    }
     let Some(out) = &options.out else {
         return Ok(());
     };
@@ -147,18 +179,14 @@ fn save(options: &Options, review: &engine::Review) -> Result<()> {
                 "Preview without --out. Review every file, then use --out FOLDER --approve ID.",
             ));
         }
-        None => {
-            ui::print("  Type export to write these files, or Enter to cancel  > ")?;
-            let mut line = String::new();
-            io::stdin().lock().read_line(&mut line)?;
-            if line.trim_end_matches(['\r', '\n']) != "export" {
-                return Err(Blocked::export(
-                    "cancelled",
-                    "Export cancelled.",
-                    "No files written.",
-                ));
-            }
+        None if !confirm_export()? => {
+            return Err(Blocked::export(
+                "cancelled",
+                "Export cancelled.",
+                "No files written.",
+            ));
         }
+        None => {}
     }
     if CANCELLED.load(Ordering::Relaxed) {
         return Err(Blocked::interrupted());
@@ -257,10 +285,15 @@ fn main() -> ExitCode {
         .take_while(|a| *a != "--")
         .any(|a| a == "--json");
     let result = match Cli::try_parse_from(args) {
-        Ok(cli) => {
-            let _ = ctrlc::set_handler(|| CANCELLED.store(true, Ordering::Relaxed));
-            execute(cli.action)
-        }
+        Ok(cli) => ctrlc::set_handler(|| CANCELLED.store(true, Ordering::Relaxed))
+            .map_err(|_| {
+                Blocked::stop(
+                    "signals",
+                    "Could not register interruption handlers.",
+                    "Check process permissions and available system resources.",
+                )
+            })
+            .and_then(|()| execute(cli.action)),
         Err(e) if matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) => {
             let _ = e.print();
             Ok(())
