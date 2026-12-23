@@ -158,7 +158,14 @@ pub fn invent(data: &[Table], guard: &Guard, attempt: usize) -> Option<Vec<Table
         });
         groups[pos].2.push(body);
     }
-    let mut day = Date::from_calendar_date(2032 + attempt as i32, Month::January, 1).ok()?;
+    // Try each style twice in the past and once in the future. Fixed years
+    // keep a reviewed bundle reproducible across calendar years.
+    let year = if attempt < 6 {
+        2001 + attempt as i32
+    } else {
+        2032 + (attempt - 6) as i32
+    };
+    let mut day = Date::from_calendar_date(year, Month::January, 1).ok()?;
     for body in dates {
         while guard.contains(&day.to_string()) {
             day = day.next_day()?;

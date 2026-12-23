@@ -172,13 +172,6 @@ fn save(options: &Options, review: &engine::Review) -> Result<()> {
             ));
         }
         Some(_) => {}
-        None if options.json || !io::stdin().is_terminal() || !io::stdout().is_terminal() => {
-            return Err(Blocked::export(
-                "approval",
-                "Export requires explicit approval.",
-                "Preview without --out. Review every file, then use --out FOLDER --approve ID.",
-            ));
-        }
         None if !confirm_export()? => {
             return Err(Blocked::export(
                 "cancelled",
@@ -219,6 +212,15 @@ fn execute(action: Action) -> Result<()> {
     }
     if let Some(out) = &options.out {
         local::check_destination(out)?;
+        if options.approve.is_none()
+            && (options.json || !io::stdin().is_terminal() || !io::stdout().is_terminal())
+        {
+            return Err(Blocked::export(
+                "approval",
+                "Export requires explicit approval.",
+                "Preview without --out. Review every file, then use --out FOLDER --approve ID.",
+            ));
+        }
     }
     let mut limits = Limits::new(options.timeout, options.repeat, options.max_tests)?;
     limits.total_timeout = options.total_timeout;

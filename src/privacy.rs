@@ -20,7 +20,8 @@ static RISK: LazyLock<Regex> = LazyLock::new(|| {
     r"|akia[a-z0-9]{16}|[\w.+-]+@[\w.-]+\.[a-z]{2,}",
     r#"|(?:password|api[_-]?key|secret|access[_-]?token)['"]?\s*[:=]\s*(?:['"][^'"\r\n]+|[\w./+-]{8,})"#,
     r#"|authorization['"]?\s*[:=]\s*['"]?bearer\s+\S+"#,
-    r"|(?:[a-z]:[\\/]|/(?:home|users|root|private|var|tmp)/)"
+    // A drive can follow a literal escape in script source, as in "\nC:\Users".
+    r"|(?:\b|\\[nrt])[a-z]:[\\/]|/(?:home|users|root|private|var|tmp)/"
 )).unwrap()
 });
 static INVISIBLE: LazyLock<Regex> =
@@ -75,23 +76,53 @@ fn unescape(s: &str) -> String {
         .into_owned()
 }
 
-fn disclosure() -> Blocked {
+fn disclosure(part: &str) -> Blocked {
     Blocked::stop(
         "disclosure",
-        "A shareable field may contain private text.",
+        format!("Possible private text in {part}."),
         "Check the script, arguments, descriptions and allowed headers for source values, paths or credentials.",
     )
 }
 
-// Only resolve an offset after a match. Parts are joined with one newline.
-fn part_index<'a>(mut parts: impl Iterator<Item = &'a str>, pos: usize) -> usize {
-    let mut end = 0;
-    parts
-        .position(|s| {
-            end += fold(s).len() + 1;
-            pos < end
-        })
-        .expect("matched text belongs to a part")
+// Measure physical lines in the same representation that matched. Decoding
+// an escape such as "\x0a" must not advance the source line number.
+fn disclosure_at(
+    part: &str,
+    script: &str,
+    mut pos: usize,
+    width: impl Fn(&str) -> usize,
+) -> Blocked {
+    if part != "script" {
+        return disclosure(part);
+    }
+    let mut line = 1;
+    let mut start = 0;
+    for (end, newline) in script.match_indices(['\r', '\n']) {
+        if newline == "\r" && script[end + 1..].starts_with('\n') {
+            continue;
+        }
+        let len = width(&script[start..=end]);
+        if pos < len {
+            break;
+        }
+        pos -= len;
+        line += 1;
+        start = end + 1;
+    }
+    disclosure(&format!("script line {line}"))
+}
+
+// Return the part index and byte offset in its folded text. Parts are
+// joined with one newline. Only resolve offsets after a match.
+fn part_position<'a>(parts: impl Iterator<Item = &'a str>, mut pos: usize) -> (usize, usize) {
+    for (index, part) in parts.enumerate() {
+        let len = fold(part).len();
+        if pos <= len {
+            return (index, pos);
+        }
+        pos -= len + 1;
+    }
+    unreachable!("matched text belongs to a part")
 }
 
 pub struct Guard {
@@ -106,7 +137,7 @@ impl Guard {
     pub fn new(tables: &[Table], recipe: &Recipe) -> Result<Self> {
         let approved = recipe.keep.clone();
         if approved.iter().any(|h| formula(h)) {
-            return Err(disclosure());
+            return Err(disclosure("heading"));
         }
         if approved
             .iter()
@@ -183,7 +214,7 @@ impl Guard {
                 }
             }
         }
-        disclosure()
+        disclosure(part)
     }
 
     // Index the small public text, never millions of input cells. A prefix
@@ -263,8 +294,8 @@ impl Guard {
                 .map(|s| ("public_words entry", s.as_str())),
         );
         for &(part, value) in &parts {
-            if INVISIBLE.is_match(value) {
-                return Err(disclosure());
+            if let Some(hit) = INVISIBLE.find(value) {
+                return Err(disclosure_at(part, script, hit.start(), str::len));
             }
             let key = normalize(value);
             if self.restricted(&key) {
@@ -281,9 +312,24 @@ impl Guard {
         if decoded != script {
             parts.push(("script", &decoded));
         }
-        let text = normalize(&parts.iter().map(|&(_, s)| s).collect::<Vec<_>>().join("\n"));
-        if RISK.is_match(&text) {
-            return Err(disclosure());
+        let values = || parts.iter().map(|&(_, s)| s);
+        let text = fold(&values().collect::<Vec<_>>().join("\n"));
+        if let Some(hit) = RISK.find(&text) {
+            let (index, pos) = part_position(values(), hit.start());
+            let (part, value) = parts[index];
+            let decode = value != script;
+            let join = decode && value != decoded;
+            return Err(disclosure_at(part, script, pos, |line| {
+                if !decode {
+                    return fold(line).len();
+                }
+                let line = unescape(line);
+                if join {
+                    fold(&JOIN.replace_all(&line, "")).len()
+                } else {
+                    fold(&line).len()
+                }
+            }));
         }
         let hit = WORD
             .find_iter(&text)
@@ -306,8 +352,8 @@ impl Guard {
                     .find_map(|v| text.find(v).map(|pos| (v, pos)))
             });
         if let Some((key, pos)) = hit {
-            let part = parts[part_index(parts.iter().map(|&(_, s)| s), pos)].0;
-            return Err(self.matched(part, key, tables));
+            let (index, _) = part_position(values(), pos);
+            return Err(self.matched(parts[index].0, key, tables));
         }
         Ok(())
     }
@@ -357,7 +403,7 @@ impl Guard {
             let tables = inputs.iter().map(|bytes| {
                 Table::parse(bytes, delimiter, &mut remaining).expect("previously parsed CSV")
             });
-            let file = part_index(parts.into_iter(), pos);
+            let (file, _) = part_position(parts.into_iter(), pos);
             let part = format!("output file {}", file + 1);
             return Err(self.matched(&part, key, tables));
         }

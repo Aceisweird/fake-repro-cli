@@ -13,8 +13,6 @@ cargo install --path . --locked
 fake-repro demo --rows 20000
 ```
 
-Using a [prebuilt binary](https://github.com/Aceisweird/fake-repro-cli/releases)? [Verify the download](docs/binary.md) and run `./fake-repro demo --rows 20000` from the extracted folder. In PowerShell, use `.\fake-repro.exe demo --rows 20000`.
-
 ### The bug is one space
 
 An importer trims customer IDs and merges two different customers. Fake Repro reduces 20,000 rows and four columns to **two rows and one column**. The first ID stays `demo-17` in both files.
