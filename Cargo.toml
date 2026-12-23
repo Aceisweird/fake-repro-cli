@@ -6,13 +6,13 @@ rust-version = "1.88"
 description = "Reduce a CSV failure, invent replacements, and verify a passing control locally."
 repository = "https://github.com/Aceisweird/fake-repro"
 license = "MIT"
-readme = "README.md"
+readme = "docs/crate.md"
 categories = ["command-line-utilities", "development-tools::testing"]
 keywords = ["csv", "debugging", "reproduction", "testing"]
 include = [
-    "/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md", "/SECURITY.md",
+    "/Cargo.toml", "/Cargo.lock", "/LICENSE", "/docs/crate.md", "/SECURITY.md",
     "/src/*.rs", "/tests/cli.rs", "/starter/check.py", "/starter/repro.toml",
-    "/examples/manual/failing.csv", "/examples/manual/control.csv", "/assets/preview.svg",
+    "/examples/manual/failing.csv", "/examples/manual/control.csv",
 ]
 
 [dependencies]
