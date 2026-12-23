@@ -155,6 +155,24 @@ pub fn unchanged(path: &Path, expected: &[u8]) -> bool {
         && fs::read(path).is_ok_and(|bytes| bytes == expected)
 }
 
+fn destination_error() -> Blocked {
+    Blocked::export(
+        "destination",
+        "Could not create a new output folder.",
+        "Choose an unused name under an existing writable folder.",
+    )
+}
+
+pub fn check_destination(path: &Path) -> Result<()> {
+    if !local(path)
+        || path.parent().is_some_and(Path::is_symlink)
+        || !matches!(path.try_exists(), Ok(false))
+    {
+        return Err(destination_error());
+    }
+    Ok(())
+}
+
 pub fn write_new(path: &Path, files: &Files) -> Result<()> {
     write_with(path, files, |f, bytes| {
         f.write_all(bytes)?;
@@ -175,16 +193,10 @@ fn write_with(
         folder.mode(0o700);
         folder
     };
-    if !local(path)
-        || path.parent().is_some_and(Path::is_symlink)
-        || !files.keys().all(|s| safe_name(s))
-        || folder.create(path).is_err()
-    {
-        return Err(Blocked::export(
-            "destination",
-            "Could not create a new output folder.",
-            "Choose an unused name under an existing writable folder.",
-        ));
+    check_destination(path)?;
+    // The preflight cannot reserve the name. Creation must still be exclusive.
+    if !files.keys().all(|s| safe_name(s)) || folder.create(path).is_err() {
+        return Err(destination_error());
     }
     let mut created = Vec::new();
     let mut write = || -> io::Result<()> {

@@ -217,6 +217,9 @@ fn execute(action: Action) -> Result<()> {
             "Add --out FOLDER.",
         ));
     }
+    if let Some(out) = &options.out {
+        local::check_destination(out)?;
+    }
     let mut limits = Limits::new(options.timeout, options.repeat, options.max_tests)?;
     limits.total_timeout = options.total_timeout;
     limits.max_review_bytes = options.max_review_bytes;

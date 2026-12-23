@@ -194,6 +194,21 @@ fn missing_and_stale_approval_never_write() {
 }
 
 #[test]
+fn existing_destination_stops_before_any_check() {
+    let tmp = tempfile::tempdir().unwrap();
+    fs::create_dir(tmp.path().join("exists")).unwrap();
+    fs::write(tmp.path().join("exists/keep"), "unchanged").unwrap();
+    let args = ["demo", "--max-tests", "1", "--out", "exists", "--json"];
+    assert_eq!(response(tmp.path(), &args, 4)["code"], "destination");
+    assert_eq!(
+        fs::read(tmp.path().join("exists/keep")).unwrap(),
+        b"unchanged"
+    );
+    let args = ["run", "private.csv", "--out", "exists/keep", "--json"];
+    assert_eq!(response(tmp.path(), &args, 4)["code"], "destination");
+}
+
+#[test]
 fn unchecked_recipes_cannot_inject_commands_or_metadata() {
     let tmp = project("print('PASS')", PRIVATE);
     for recipe in [
