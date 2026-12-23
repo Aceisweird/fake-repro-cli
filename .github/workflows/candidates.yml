@@ -2,9 +2,9 @@ name: Release candidates
 on:
   workflow_dispatch:
   pull_request:
-    branches: [launch/public-readiness]
+    branches: [main]
   push:
-    branches: [launch/public-readiness]
+    branches: [main]
     paths: ['src/**', 'starter/**', 'Cargo.*', 'tools/package.py', '.github/workflows/candidates.yml', 'docs/binary.md', 'SECURITY.md', 'LICENSE']
 permissions:
   contents: read

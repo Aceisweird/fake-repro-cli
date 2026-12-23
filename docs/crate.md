@@ -24,4 +24,4 @@ Read the generated `trial/check.py` and `trial/repro.toml` before adapting them.
 
 **Only run checks you trust.** Your script can read the original data and runs with your permissions. Keep inputs, temporary storage and previews local. Review every output before sharing. A passing check cannot guarantee anonymity.
 
-[Full guide and examples](https://github.com/Aceisweird/fake-repro) · [Security policy](https://github.com/Aceisweird/fake-repro/security/policy) · MIT license
+[Full guide and examples](https://github.com/Aceisweird/fake-repro-cli) · [Security policy](https://github.com/Aceisweird/fake-repro-cli/security/policy) · MIT license

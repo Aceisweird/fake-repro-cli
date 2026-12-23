@@ -1,89 +1,61 @@
-# Fake Repro
+![Fake Repro. A 20,000-row CSV becomes two rows. The ID with a trailing space fails and a one-field edit passes.](assets/banner.svg)
 
-**Share the bug. Keep the data local.**
+**Fake Repro turns a failing CSV into a small, runnable bug report.** Give it a local check and the failure you want to reproduce. It finds an example with invented values, verifies a passing control, and shows you every file before export.
 
-Fake Repro turns a failing CSV into a small, runnable example with invented values. It checks for the failure you specify, finds a passing control that differs by one field, and shows every file before export.
+[Quick start](#quick-start) · [Recipes](docs/recipes.md) · [JSON](docs/automation.md) · [Validation](research/README.md) · [Security](SECURITY.md)
 
-> **Use a trusted check.** The CLI makes no network requests itself. Your script sees the originals and can read files or access the network with your permissions. Inspect every output before sharing. A passing review is no guarantee of anonymity.
+## Quick start
 
-![Two invented IDs differ by a trailing space. The importer merges them. A one-field change keeps both customers.](assets/preview.svg)
-
-## Try the example
-
-Already have a binary? Verify the download against its matching `.sha256` file before extracting it. Run `./fake-repro demo` from the extracted folder, or `.\fake-repro.exe demo` in PowerShell. The built-in demo needs Python. To install from source, clone the repository and follow the steps below.
-
-Use stable Rust 1.88+ and Python 3.11+ for the example. On Windows, the CLI can use the `py -3` launcher when Python is absent from PATH. From this checkout, run `cargo run --locked --release -- demo` or install the CLI.
+With **Rust 1.88+** and **Python 3.11+**, run these commands from the [repository root](CONTRIBUTING.md#get-the-source). They install the CLI and preview a synthetic example without saving a report.
 
 ```sh
 cargo install --path . --locked
 fake-repro demo --rows 20000
-fake-repro init trial
-cd trial
-fake-repro run customers.csv --out report
 ```
 
-The demo shrinks 20,000 synthetic rows to two. The importer trims a significant space and merges two IDs. Removing the space alone would create identical IDs, so the control gives the second customer a different ID. Look for `FAIL customer-merge` and `PASS`.
+Using a [prebuilt binary](https://github.com/Aceisweird/fake-repro-cli/releases)? [Verify the download](docs/binary.md) and run `./fake-repro demo --rows 20000` from the extracted folder. In PowerShell, use `.\fake-repro.exe demo --rows 20000`.
 
-Inspect all four files, then type `export` to save into a **new** folder. Omit `--out` for a preview. The review shows trailing spaces as `\u0020`.
+### The bug is one space
 
-## Bring a bug
+An importer trims customer IDs and merges two different customers. Fake Repro reduces 20,000 rows and four columns to **two rows and one column**. The first ID stays `demo-17` in both files.
 
-Edit [check.py](starter/check.py) and [repro.toml](starter/repro.toml) in your starter folder. Run `fake-repro run your.csv`. **Only use a trusted check.** It sees the originals and runs with your OS permissions. Fresh directories provide isolation between runs, with no security sandbox.
+| Check | Second ID | Imported |
+| --- | --- | --- |
+| `FAIL` | `demo-17\u0020` | 1 customer |
+| `PASS` | `demo-18` | 2 customers |
 
-Your check must exit 0 and print exactly one line to stdout.
+The review shows the trailing space as `\u0020`. Trimming it makes the IDs collide and produces `FAIL customer-merge`. Changing the second ID to `demo-18` keeps both customers.
 
-| Verdict | Meaning |
-| --- | --- |
-| `FAIL customer-merge` | The configured symptom occurred |
-| `PASS` | Valid input, expected behavior |
-| `INVALID` | Preconditions missing or unsuitable input |
+## Reproduce your own bug
 
-Change the failure ID and describe the expected and observed behavior. Another failure, a crash or extra output cannot qualify. For a manual check from the repository root, run these commands.
+> [!IMPORTANT]
+> **Run only checks you trust.** The CLI makes no network requests itself. Your script can read the original data and access the network with your permissions. Keep inputs, previews and temporary files off synced drives. Inspect every file before sharing.
+
+With `fake-repro` on your PATH, create a starter project and run its sample check.
 
 ```sh
-python -I -B starter/check.py examples/manual/failing.csv
-python -I -B starter/check.py examples/manual/control.csv
+fake-repro init trial
+cd trial
+fake-repro run customers.csv
 ```
 
-### Inputs and automation
+1. **Define the symptom.** Adapt [check.py](starter/check.py) and [repro.toml](starter/repro.toml). Your check prints `FAIL <id>`, `PASS` or `INVALID`. Python, Node.js, Ruby and Perl are supported.
+2. **Preview the pair.** Run `fake-repro run your.csv`. The CLI reduces rows and columns, invents replacements and checks that changing one field makes the example pass.
+3. **Review and export.** Run `fake-repro run your.csv --out report`. Read the preview and type `export` to write a new folder. Press Enter to cancel.
 
-- Use rectangular UTF-8 CSVs with a header. Comma, semicolon, pipe and tab are supported. Duplicate headings are positional. Quote fields containing quotes or line breaks. Limits are 64 files, 128 MiB and 5 million cells combined, with 128 KiB per field.
-- Put one self-contained Python, Node, Ruby or Perl script beside the TOML file. Both must be UTF-8, up to 64 KiB each. The command is an array of the interpreter, script filename, numbered slots and optional simple public words. Python runs with `-I -B`. Document installed dependencies in `requires`.
-- For related files use `command = ["python", "check.py", "{csv}", "{csv2}"]` and `fake-repro run accounts.csv orders.csv`. One mapping spans both. List only public column names in `keep_headers`.
-- `--timeout` defaults to 10 seconds per check. `--max-tests` defaults to 1,000 processes and `--repeat` to 2 confirmations of accepted results. Try `run --help` for options.
-- Set `--total-timeout 120` to budget two minutes for verification or `--max-review-bytes 1048576` to limit proposed files to 1 MiB combined. Both are optional. Time is checked at process boundaries and limits each check. Parsing, cleanup and ongoing in-process work can extend elapsed time. The size limit applies after assembly, before replay and display. Use OS controls for hard resource limits.
-- Use `--plain` for plain text or `--json` for a complete local review. To export noninteractively, review every file, then repeat the command with `--out report --approve FULL_REVIEW_ID`. Changed filenames or bytes invalidate approval.
-- Exit codes are 0 for success, 2 for usage or input errors, 3 for blocked reproduction, 4 for export errors or cancellation, and 130 for interruption.
+For a single CSV and a Python check, the folder contains `failing.csv`, `control.csv`, `check.py` and a `README.md` with replay commands. The CLI runs both cases in fresh folders before offering the export.
 
-### When a public word matches the check
+If a public word such as `IN` triggers a disclosure warning, use [`public_words`](docs/recipes.md#when-a-public-word-matches-the-check) only after confirming that the exact value is safe to share.
 
-The guard screens the check, recipe text and generated data against the original CSVs, including removed rows and columns. It ignores matches confined to the built-in instructions and fixed filenames. A disclosure error for a match identifies the part and gives the CSV number in command-line order, column and row. All start at 1 and the header is row 1. Output files are numbered in review order.
+**What the result proves.** The check reproduced the symptom and verified a passing control. Those results cannot establish a common root cause or guarantee anonymity. Structure, whitespace, dates and the check itself can reveal information.
 
-First remove private text from the check or recipe. If an ordinary word such as `IN` collides with Python syntax, add it to the recipe **only if it is safe to share everywhere it occurs**.
+## Go further
 
-```toml
-public_words = ["IN", "open"]
-```
-
-The optional list applies to whole values and headings after Unicode normalization, case folding and trimming. Listing `open` leaves `open-account-smith` protected. Cells still get invented values and only `keep_headers` preserves headings. Both plain and JSON reviews show the declarations, including unused entries. Checks for likely credentials and private paths still apply.
-
-## What gets shared
-
-Fake Repro tries likely ID collisions, applies [delta debugging](https://www.st.cs.uni-saarland.de/publications/details/zeller-tse-2002/) to rows and columns, invents replacements, and searches for a one-field passing control. It replays the exact files in fresh folders. A blocked run may still have a solution outside the search.
-
-The proposed folder contains failing and control CSVs, the check and replay instructions. Review all of them. Blanks, whitespace, equality, dates and the script itself can reveal information. Reproduction proves neither [privacy](https://csrc.nist.gov/pubs/sp/800/188/final) nor identical root cause. Keep inputs, temporary storage, previews and outputs off synced drives.
-
-## If a run stops
-
-| Code | What to check |
+| Task | Guide |
 | --- | --- |
-| `invalid` or `other_failure` | Run the check manually on synthetic data. Verify preconditions and the exact failure ID. |
-| `roundtrip` | CSV rewriting changes the symptom. Investigate encoding, quoting or line endings locally. |
-| `disclosure` | Review the script, labels, arguments and headings for private text. Use an independent synthetic fixture if necessary. |
-| `replacement` or `control` | The search found no verified pair. Check whether the bug requires a specific value or whether valid inputs can pass. |
-| `unstable` or `replay` | Remove randomness, external state and assumptions about filenames. |
-| `changed` | Start a fresh preview and review all files again. |
+| Reproduce a product code losing its leading zeros | [pandas example](examples/pandas/README.md) |
+| Check related files, declare public words or diagnose a blocked run | [Recipe guide](docs/recipes.md) |
+| Review JSON and approve exact file contents | [Automation guide](docs/automation.md) |
+| See five verified pairs and one blocked case based on public reports | [Test cases](research/README.md) |
 
-For JSON automation, see the [review format](docs/automation.md). For a realistic check, try the [pandas leading-zero example](examples/pandas/README.md).
-
-[Validation](research/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a vulnerability](SECURITY.md) · [MIT license](LICENSE)

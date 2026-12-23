@@ -1,6 +1,6 @@
 # Security
 
-Use [GitHub private reporting](https://github.com/Aceisweird/fake-repro/security/advisories/new) when available. If the form is unavailable, open an issue requesting a private contact route without describing the problem. Never post original data, review JSON, logs or scripts containing private information.
+Use [GitHub private reporting](https://github.com/Aceisweird/fake-repro-cli/security/advisories/new) when available. If the form is unavailable, open an issue requesting a private contact route without describing the problem. Never post original data, review JSON, logs or scripts containing private information.
 
 Include the affected version, OS, interpreter version, expected behavior and a minimal synthetic example. Please allow time for a coordinated fix before public disclosure. Security fixes target the latest release and the development branch. Older versions have no guaranteed backports.
 

@@ -2,6 +2,18 @@
 
 Turn a CSV failure into a smaller, runnable example with invented values.
 
+## Verify the download
+
+Download the archive and its matching `.sha256` file from [GitHub Releases](https://github.com/Aceisweird/fake-repro-cli/releases). Replace `ARCHIVE` below with the full filename, including `.zip` or `.tar.gz`.
+
+| Platform | Check |
+| --- | --- |
+| Windows PowerShell | Run `Get-FileHash .\ARCHIVE -Algorithm SHA256` and compare the full hash with the one in `ARCHIVE.sha256`. |
+| macOS | `shasum -a 256 -c ARCHIVE.sha256` |
+| Linux | `sha256sum -c ARCHIVE.sha256` |
+
+Stop if the hashes differ. Checksums help detect altered downloads. They cannot establish the publisher's identity.
+
 ## Try the demo
 
 Extract the archive and open a terminal in the extracted folder. The demo needs Python 3.11 or newer. On Windows, use PowerShell.
@@ -34,4 +46,4 @@ On Windows, replace `./fake-repro` with `.\fake-repro.exe`. To save, add `--out 
 
 The archive includes `SECURITY.md` for reporting concerns and `LICENSE` for the MIT license.
 
-[Full guide and source](https://github.com/Aceisweird/fake-repro)
+[Full guide and source](https://github.com/Aceisweird/fake-repro-cli)
