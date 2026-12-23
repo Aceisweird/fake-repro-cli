@@ -52,7 +52,14 @@ fn blocked(source: &str, code: &str) {
     let tmp = project(source, PRIVATE);
     let output = response(
         tmp.path(),
-        &["run", "private.csv", "--json", "--out", "report"],
+        &[
+            "run",
+            "private.csv",
+            "--json",
+            "--out",
+            "report",
+            "--approve=deadbeef",
+        ],
         3,
     );
     assert_eq!(output["code"], code);
@@ -195,6 +202,33 @@ fn missing_and_stale_approval_never_write() {
 }
 
 #[test]
+fn missing_approval_stops_before_running_the_check() {
+    let dir = project(
+        "import os\nopen(os.environ['TZ'], 'w').close()\nprint('PASS')",
+        PRIVATE,
+    );
+    for mode in ["--json", "--plain"] {
+        let out = run(dir.path(), &["run", "private.csv", "--out", "report", mode]);
+        assert!(!dir.path().join("flip").exists(), "check ran in {mode}");
+        assert!(!dir.path().join("report").exists());
+        assert_eq!(out.status.code(), Some(4));
+        if mode == "--json" {
+            let error: Value = serde_json::from_slice(&out.stdout).unwrap();
+            assert_eq!(error["code"], "approval");
+            assert_eq!(error["message"], "Export requires explicit approval.");
+            assert!(out.stderr.is_empty());
+        } else {
+            assert!(out.stdout.is_empty());
+            assert!(
+                String::from_utf8(out.stderr)
+                    .unwrap()
+                    .contains("[approval]")
+            );
+        }
+    }
+}
+
+#[test]
 fn existing_destination_stops_before_any_check() {
     let tmp = tempfile::tempdir().unwrap();
     fs::create_dir(tmp.path().join("exists")).unwrap();
@@ -272,7 +306,16 @@ fn stderr_and_paths_are_not_disclosed() {
         "import sys\nprint('DO_NOT_ECHO', file=sys.stderr)\nraise SystemExit(1)",
         PRIVATE,
     );
-    let out = run(tmp.path(), &["run", "private.csv", "--out", "nothing"]);
+    let out = run(
+        tmp.path(),
+        &[
+            "run",
+            "private.csv",
+            "--out",
+            "nothing",
+            "--approve=deadbeef",
+        ],
+    );
     assert_eq!(out.status.code(), Some(3));
     assert!(out.stdout.is_empty());
     let err = String::from_utf8(out.stderr).unwrap();
@@ -485,6 +528,21 @@ fn invalid_customer_examples_are_not_successes() {
 }
 
 #[test]
+fn dates_reproduce_when_the_check_rejects_future_values() {
+    let script = r#"import sys
+from datetime import date
+values = open(sys.argv[1]).read().splitlines()[1:]
+if len(values) != 2 or max(values) > date.today().isoformat():
+    print("INVALID")
+else:
+    print("FAIL customer-merge" if values[0] > values[1] else "PASS")
+"#;
+    let dir = project(script, "event_day\n2018-09-30\n2016-01-01\n");
+    let review = response(dir.path(), &["run", "private.csv", "--json"], 0);
+    assert_eq!(review["control"], "PASS");
+}
+
+#[test]
 fn long_digit_fields_reproduce_without_panicking() {
     for width in [65_536, 130_000] {
         let digits = "9".repeat(width);
@@ -639,6 +697,49 @@ fn disclosure_reports_only_the_source_coordinates_and_part() {
         assert!(message.contains(part), "{message}");
         assert!(message.contains("CSV 2, column 2, row 3"), "{message}");
         assert!(!error.to_string().contains("HiddenColumn"));
+    }
+}
+
+#[test]
+fn risk_and_invisible_disclosures_name_the_recipe_field_without_echoing_it() {
+    let dir = project("print('PASS')", PRIVATE);
+    let recipe = SAMPLE.replace("[\"customer_id\"]", "[]");
+    for (field, settings) in [
+        ("expected", recipe.replace("survive", "Canary@example.org")),
+        ("actual", recipe.replace("removes", "Canary\u{200b}")),
+        ("requires", format!("{recipe}\nrequires = '/home/Canary'")),
+        (
+            "public_words",
+            format!("{recipe}\npublic_words = ['Canary\u{202e}']"),
+        ),
+    ] {
+        fs::write(dir.path().join("repro.toml"), settings).unwrap();
+        let error = response(dir.path(), &["run", "private.csv", "--json"], 3);
+        assert_eq!(error["code"], "disclosure");
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains(field), "{message}");
+        assert!(!message.contains("line"));
+    }
+}
+
+#[test]
+fn script_disclosures_report_the_source_line_without_echoing_it() {
+    for last in [
+        "# Canary@example.org",
+        "# Canary\u{202e}",
+        r"open('\x2fhome/Canary')",
+        r"open('/ho' + 'me/Canary')",
+    ] {
+        let script = format!("# üﬃ\r\ns = '\\x0a'\r\n{last}\r\n");
+        let dir = project(&script, PRIVATE);
+        let error = response(dir.path(), &["run", "private.csv", "--json"], 3);
+        assert_eq!(error["code"], "disclosure");
+        let message = error["message"].as_str().unwrap();
+        assert!(
+            message.contains("script") && message.contains("line 3"),
+            "{message}"
+        );
+        assert!(!message.contains('\u{202e}'));
     }
 }
 

@@ -379,6 +379,31 @@ fn disclosure_guard_covers_dropped_columns_and_comments() {
 }
 
 #[test]
+fn drive_paths_are_distinct_from_urls_and_labels() {
+    let data = [parse(b"customer_id\nCanary773\n")];
+    let mut recipe = Recipe::load(None).unwrap();
+    for source in [
+        r"# https://example.org/help",
+        r"print('Result:\n')",
+        r"print('Output:\t')",
+    ] {
+        recipe.script = source.into();
+        assert!(Guard::new(&data, &recipe).is_ok(), "{source}");
+    }
+    for source in [
+        r"C:\Users\sample",
+        r"open('d:/work/sample')",
+        r"print('first\nC:\\Users\\sample')",
+        r"print('first\td:/work/sample')",
+        r"# https://example.org/home/sample",
+    ] {
+        recipe.script = source.into();
+        let error = Guard::new(&data, &recipe).err().unwrap();
+        assert_eq!(error.code, "disclosure", "{source}");
+    }
+}
+
+#[test]
 fn escaped_nul_is_printable_but_decoded_secrets_still_block() {
     let data = [parse(b"customer_id\nCanary773\n")];
     let mut recipe = Recipe::load(None).unwrap();
@@ -502,13 +527,34 @@ fn projection_matches_selected_encoding() {
 
 #[test]
 fn synthetics_keep_calendar_order_over_leap_day() {
-    let t = parse(b"day\n2000-02-29\n2000-02-28\n2000-03-01\n2000-02-29\n2032-01-01\n");
+    let t = parse(b"day\n2000-02-29\n2000-02-28\n2000-03-01\n2000-02-29\n2001-01-01\n");
     let input = [t];
     let fake = invent(&input, &guard_for(&input), 0).unwrap();
     let rows = &fake[0].rows;
     assert_eq!(rows[0][0], rows[3][0]);
-    assert_eq!(rows[1][0], "2032-01-02");
+    assert_eq!(rows[1][0], "2001-01-02");
     assert!(rows[1] < rows[0] && rows[0] < rows[2] && rows[2] < rows[4]);
+}
+
+#[test]
+fn most_date_attempts_use_past_years_but_some_try_the_future() {
+    let input = [parse(b"day\n2019-04-01\n2001-01-01\n2032-01-01\n")];
+    let guard = guard_for(&input);
+    let mut past = 0;
+    let mut future = 0;
+    for attempt in 0..9 {
+        let fake = invent(&input, &guard, attempt).unwrap();
+        let rows = &fake[0].rows;
+        assert!(rows[1] < rows[0] && rows[0] < rows[2]);
+        assert!(rows.iter().all(|row| !input[0].rows.contains(row)));
+        if rows[2][0].as_str() < "2020-01-01" {
+            past += 1;
+        }
+        if rows[1][0].as_str() > "2030-01-01" {
+            future += 1;
+        }
+    }
+    assert!(past > 4 && future > 0, "{past} past, {future} future");
 }
 
 #[test]
