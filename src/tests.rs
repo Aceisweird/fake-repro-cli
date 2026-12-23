@@ -305,7 +305,10 @@ fn formula_and_compatibility_characters() {
 
 #[test]
 fn structural_values_are_safe() {
-    let input=[parse(b"ref,contact,calendar,amount\n \t,user@example.org,2032-01-01,-012.90\nhidden\0leaf,other@contact.net,2000-01-09,0.00\n")];
+    let input = [parse(
+        b"ref,contact,calendar,amount\n \t,user@example.org,2032-01-01,-012.90\n\
+          hidden\0leaf,other@example.net,2000-01-09,0.00\n",
+    )];
     let guard = guard_for(&input);
     let fake = invent(&input, &guard, 0).unwrap();
     assert!(guard.safe(&fake));

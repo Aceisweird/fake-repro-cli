@@ -163,7 +163,7 @@ impl Terminal {
         ] {
             let list = values
                 .iter()
-                .map(|s| visible(s))
+                .map(|s| format!("\"{}\"", visible(s).replace('"', "\\\"")))
                 .collect::<Vec<_>>()
                 .join(", ");
             writeln!(

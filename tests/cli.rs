@@ -118,6 +118,7 @@ fn starter_runs_from_a_folder_with_spaces() {
         "Review ID",
         r"demo-17\u0020",
         "Preview only",
+        "Public words   none",
         "FAIL customer-merge",
         "Control   PASS",
     ] {
@@ -570,9 +571,21 @@ fn public_words_are_explicit_and_visible_in_both_reviews() {
             String::from_utf8(plain.stdout)
                 .unwrap()
                 .lines()
-                .any(|line| line.contains("Public words") && line.ends_with(word))
+                .any(|line| line.trim() == format!("Public words   \"{word}\""))
         );
     }
+}
+
+#[test]
+fn plain_review_distinguishes_public_words_from_list_syntax() {
+    let dir = starter_with_word("none");
+    let words = r#"public_words = ['none', 'blue, sky', 'say "hi"', 'tail ']"#;
+    fs::write(dir.path().join("repro.toml"), format!("{SAMPLE}\n{words}")).unwrap();
+    let plain = run(dir.path(), &["run", "private.csv", "--plain"]);
+    assert!(plain.status.success());
+    let text = String::from_utf8(plain.stdout).unwrap();
+    assert!(text.contains(r#"Original headers kept   "customer_id""#));
+    assert!(text.contains(r#"Public words   "blue, sky", "none", "say \"hi\"", "tail\u0020""#));
 }
 
 #[test]
