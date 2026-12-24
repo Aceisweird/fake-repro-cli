@@ -110,6 +110,10 @@ pub fn reproduce(
                 "other_failure",
                 "Match the failure ID exactly and remove extra output.",
             ),
+            Verdict::Error if recipe.python() => (
+                "test_error",
+                "Run locally with -I -B. Python ignores pip install --user packages. Activate a virtual environment and install dependencies there. Exit 0 and print exactly one verdict.",
+            ),
             _ => (
                 "test_error",
                 "Run the script locally. It must exit 0 and print exactly one verdict.",
