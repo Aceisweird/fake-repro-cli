@@ -16,8 +16,11 @@ use unicode_normalization::UnicodeNormalization;
 
 static RISK: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
-    r"(?i)-----begin [\w ]*private key|(?:gh[pousr]_|github_pat_|sk-)[\w-]{12,}",
-    r"|akia[a-z0-9]{16}|[\w.+-]+@[\w.-]+\.[a-z]{2,}",
+    r"(?i)-----begin [\w ]*private key",
+    r"|\b(?:gh[pousr]_|github_pat_|sk-|sk_(?:live|test)_|xox[aboprs]-)[\w-]{12,}",
+    r"|\b(?:akia|asia)[a-z0-9]{16}|\baiza[a-z0-9_-]{35}",
+    r"|\beyj[a-z0-9_-]{5,}\.[a-z0-9_-]+\.[a-z0-9_-]+",
+    r"|[\w.+-]+@[\w.-]+\.[a-z]{2,}",
     r#"|(?:password|api[_-]?key|secret|access[_-]?token)['"]?\s*[:=]\s*(?:['"][^'"\r\n]+|[\w./+-]{8,})"#,
     r#"|authorization['"]?\s*[:=]\s*['"]?bearer\s+\S+"#,
     // A drive can follow a literal escape in script source, as in "\nC:\Users".

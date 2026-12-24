@@ -36,6 +36,10 @@ python -I -B starter/check.py examples/manual/failing.csv
 python -I -B starter/check.py examples/manual/control.csv
 ```
 
+## Python dependencies
+
+Fake Repro runs Python with `-I -B`. Isolated mode (`-I`) ignores packages installed with `pip install --user` and ignores `PYTHONPATH`. If your check needs packages, create a virtual environment with `python -m venv .venv`. Activate it with `source .venv/bin/activate` on Linux or macOS, or `.\.venv\Scripts\Activate.ps1` in Windows PowerShell. Install dependencies there with `python -m pip install` followed by the package names. Run Fake Repro from that same shell.
+
 ## Inputs and automation
 
 - Use rectangular UTF-8 CSVs with a header. Comma, semicolon, pipe and tab are supported. Duplicate headings are positional. Quote fields containing quotes or line breaks. Limits are 64 files, 128 MiB and 5 million cells combined, with 128 KiB per field.
@@ -68,6 +72,7 @@ The proposed folder contains failing and control CSVs, the check and replay inst
 
 | Code | What to check |
 | --- | --- |
+| `test_error` | The check must exit 0 and print exactly one verdict. Fake Repro hides stderr. To see Python import errors, run `python -I -B check.py failing.csv` on synthetic data in your [virtual environment](#python-dependencies), adapting the arguments to your recipe. |
 | `invalid` or `other_failure` | Run the check manually on synthetic data. Verify preconditions and the exact failure ID. |
 | `roundtrip` | CSV rewriting changes the symptom. Investigate encoding, quoting or line endings locally. |
 | `disclosure` | Review the script, labels, arguments and headings for private text. Use an independent synthetic fixture if necessary. |

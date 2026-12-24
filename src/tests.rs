@@ -597,3 +597,40 @@ fn indexed_screening_still_finds_normalized_values() {
         );
     }
 }
+
+#[test]
+fn credential_prefixes_start_at_word_boundaries() {
+    let input = [parse(b"column\nvalue123\n")];
+    let mut recipe = Recipe::load(None).unwrap();
+    recipe.keep.clear();
+    recipe.script.clear();
+    for id in [
+        "task-merge-duplicates",
+        "disk-usage-mismatch",
+        "risk-score-rounding",
+        "debugghp_abcdefghijkl",
+    ] {
+        recipe.failure = id.into();
+        assert!(Guard::new(&input, &recipe).is_ok(), "{id}");
+    }
+
+    recipe.failure = "matched".into();
+    // Assemble synthetic credentials so history scans don't flag the fixtures.
+    for (prefix, suffix) in [
+        ("sk-", "abcdefghijkl"),
+        ("ghp_", "abcdefghijkl"),
+        ("github_pat_", "abcdefghijkl"),
+        ("AKIA", "0123456789ABCDEF"),
+        ("ASIA", "0123456789ABCDEF"),
+        ("sk_live_", "abcdefghijkl"),
+        ("sk_test_", "abcdefghijkl"),
+        ("xoxb-", "123456-abcdef"),
+        ("xoxp-", "123456-abcdef"),
+        ("AIza", "01234567890123456789012345678901234"),
+        ("eyJ", "hbGciOiJIUzI1NiJ9.e30.fake_signature"),
+    ] {
+        recipe.script = format!("example = '{prefix}{suffix}'");
+        let err = Guard::new(&input, &recipe).err().expect("credential");
+        assert_eq!(err.code, "disclosure", "{prefix}");
+    }
+}
